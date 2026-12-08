@@ -1,0 +1,2221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saltmarsh Light</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: dark;
+  --ink: #f7ead3;
+  --muted: #b9c5c5;
+  --gold: #f3bc76;
+  --mint: #a4e3cb;
+  --line: #f6d4a13c;
+  --panel: #101d27f2;
+  --serif: Georgia, 'Times New Roman', serif;
+}
+* { box-sizing: border-box }
+body { margin: 0; overflow: hidden; background: #192939; color: var(--ink); font: 15px/1.5 system-ui, sans-serif }
+canvas.world { position: fixed; inset: 0; display: block; outline: none }
+[hidden] { display: none !important }
+button { font: inherit; color: inherit; cursor: pointer }
+button:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px }
+button:disabled { cursor: default; opacity: .6 }
+kbd { padding: 1px 5px; color: var(--ink); background: #18252d; border: 1px solid #d5c9b65e; border-radius: 4px; font: 600 11px system-ui }
+.eyebrow { color: var(--gold); font-size: 11px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase }
+#grain {
+  position: fixed; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 37%, transparent 33%, #09101728 68%, #090f19b0 122%);
+}
+#hud { position: fixed; inset: 0; pointer-events: none }
+#questHud { position: absolute; top: 25px; left: 25px; width: min(304px, 43vw); padding: 12px 15px; background: linear-gradient(100deg,#101c28eb,#132630b0); border-left: 2px solid var(--gold) }
+#questHud strong { display: block; margin: 2px 0 1px; font: 22px var(--serif) }
+#questHud p { margin: 0; color: #d7dfdb; font-size: 12px }
+#compass { position: absolute; top: 19px; left: 50%; transform: translateX(-50%); text-align: center; min-width: 142px; text-shadow: 0 2px 4px black }
+#compass strong { display: block; font: 18px var(--serif); letter-spacing: .02em }
+#bearing { display: block; color: #f8dbac; font-size: 10px; font-weight: 700; letter-spacing: .17em }
+#party { position: absolute; top: 25px; right: 25px; display: flex; gap: 6px }
+.dogCard { min-width: 75px; border: 1px solid var(--line); background: #101c28e8; padding: 7px 9px 6px }
+.dogCard div { font: 16px var(--serif); white-space: nowrap }
+.dogCard kbd { margin-right: 5px }
+.hearts { color: #f8aa9e; font-size: 12px; letter-spacing: .16em }
+#dot { position: absolute; top: 50%; left: 50%; width: 7px; height: 7px; border: 1px solid #fff3d7; border-radius: 50%; transform: translate(-50%,-50%); box-shadow: 0 0 4px #131923; background: #ffedcf71 }
+#dot.focus { background: var(--gold); border-radius: 1px; transform: translate(-50%,-50%) rotate(45deg) }
+#prompt { position: absolute; top: calc(50% + 17px); left: 50%; transform: translateX(-50%); text-align: center; white-space: nowrap; padding: 4px 10px; border-radius: 4px; background: #0c1825df; font-size: 12px }
+#prompt strong { color: var(--gold); padding-right: 5px }
+#labels { position: absolute; inset: 0; overflow: hidden }
+.world-label { position: absolute; transform: translate(-50%,-100%); white-space: nowrap; text-align: center; color: #fff0d5; font: 600 12px system-ui; text-shadow: 0 1px 4px #040b11, 0 1px 6px #02070a }
+.world-label span { color: var(--gold); margin: 0 3px }
+#toast { position: absolute; bottom: 128px; left: 50%; max-width: min(560px,88vw); width: max-content; transform: translateX(-50%); text-align: center; border: 1px solid var(--line); background: #111e28ef; color: #fff0d6; padding: 8px 15px; border-radius: 4px }
+#controls { position: absolute; bottom: 22px; left: 25px; display: flex; flex-wrap: wrap; gap: 10px; color: #e0dfd2; text-shadow: 0 2px 3px black; font-size: 11px }
+#saveNote { position: absolute; bottom: 21px; right: 25px; color: #d9d9c5; font-size: 11px }
+#layers { position: fixed; inset: 0; pointer-events: none }
+#layers > section { pointer-events: auto }
+#start, #pause, #journal, #ending { position: absolute; inset: 0; display: grid; align-items: center; padding: clamp(22px,6vw,90px); overflow: auto }
+#start { background: linear-gradient(90deg,#0a1523f5 1%, #0f1b2bd9 24%, #1222333a 60%, #10232a08 100%) }
+#start .title { width: min(480px, 90vw) }
+#start h1 { font: 400 clamp(62px,10vw,145px)/.79 var(--serif); margin: 24px 0 25px; letter-spacing: -.08em; text-shadow: 0 4px 24px #08101b91 }
+h1 em { color: var(--gold); font-weight: 400 }
+#start p { max-width: 34ch; font-size: 16px; margin: 0 0 22px }
+#loadNote { color: var(--muted); font-size: 12px; margin-top: 10px }
+.primary, .secondary { border: 1px solid var(--gold); border-radius: 4px; padding: 9px 16px; font-weight: 650 }
+.primary { background: var(--gold); color: #241c1c }
+.primary:hover { background: #ffe1ae }
+.secondary { background: #172630; border-color: var(--line) }
+.secondary:hover { background: #2c4250 }
+#dialogue { position: absolute; bottom: clamp(18px, 4vh, 42px); left: 50%; transform: translateX(-50%); width: min(870px, calc(100vw - 40px)); max-height: 68vh; overflow: auto; background: linear-gradient(127deg,#132530fa,#101b24f8); border: 1px solid #e3b78080; border-radius: 6px; box-shadow: 0 14px 70px #02060ab0; display: grid; grid-template-columns: 166px 1fr }
+#portraitBlock { padding: 16px 0 16px 16px; align-self: start }
+#portrait { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 5px }
+#dialogueContent { padding: 17px 23px 19px }
+#dialogue header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap }
+#speaker { margin: 0; font: 29px/1.05 var(--serif) }
+#dialogueLine { margin: 10px 0 13px; min-height: 43px; font-size: 14px; white-space: pre-line }
+#choices { display: grid; gap: 5px }
+.choice { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 5px 9px; background: #213744b0; border: 1px solid #adc6c828; border-radius: 4px; font-size: 13px }
+.choice:hover, .choice:focus-visible { background: #335263; border-color: #e6bb83a8 }
+.choice.gated { color: #b7f3dd; border-color: #a4e3cb49 }
+.choice.moral { color: #ffcf9c; border-color: #d6a57267 }
+#pause, #journal, #ending { place-items: center; background: #09121bc2 }
+.modal { width: min(760px, 100%); max-height: 88vh; overflow: auto; padding: clamp(17px,3vw,34px); background: var(--panel); border: 1px solid #d6ad7280; border-radius: 6px; box-shadow: 0 20px 70px #02070abd }
+.modal h2 { font: 400 clamp(30px,5vw,48px)/1 var(--serif); margin: 7px 0 15px }
+.modal h3 { font: 22px var(--serif); margin: 0 0 3px }
+.modal p, .modal ul { margin: 6px 0 14px }
+.modal .secondary, .modal .primary { margin-top: 10px }
+.modal header { display: flex; justify-content: space-between; align-items: center }
+#pause .modal { width: min(440px, 100%) }
+#log { display: grid; gap: 10px }
+.entry { padding: 11px 13px; border-left: 2px solid var(--gold); background: #263b4670 }
+.entry.done { border-color: var(--mint) }
+.entry p { margin: 3px 0 0 }
+.entry small { display: block; margin-top: 5px; color: #c3ccca }
+#endingDogs { display: flex; gap: 15px; padding-top: 10px; border-top: 1px solid var(--line) }
+#wheel { position: absolute; left: 50%; top: 50%; width: min(380px, 98vw); height: 286px; transform: translate(-50%, -50%); }
+#wheel::before { content: ''; position: absolute; inset: 20px 65px; border: 1px solid var(--line); border-radius: 50%; background: radial-gradient(#152633ee,#15263388); box-shadow: 0 0 48px #121c2a90; pointer-events: none }
+#wheelCenter { position: absolute; left: 50%; top: 50%; width: 108px; transform: translate(-50%, -50%); text-align: center; font: 16px var(--serif); pointer-events: none }
+#wheelCenter small { display: block; margin-top: 5px; color: var(--muted); font: 11px system-ui }
+.wheel-button { position: absolute; width: 133px; background: #203743; border: 1px solid var(--line); border-radius: 6px; padding: 7px 4px; line-height: 1.25 }
+.wheel-button strong { display: block; color: var(--gold); font-size: 11px; padding-top: 4px }
+.wheel-button.chosen { background: #3a5862; border-color: var(--gold) }
+.wheel-button:nth-of-type(1) { top: 4px; left: calc(50% - 66px) }
+.wheel-button:nth-of-type(2) { bottom: 27px; right: 8px }
+.wheel-button:nth-of-type(3) { bottom: 27px; left: 8px }
+body.panel-open #dot, body.panel-open #prompt, body.panel-open #controls, body.panel-open #toast, body.panel-open #saveNote { visibility: hidden }
+@media (max-width: 740px) {
+  #questHud { top: 10px; left: 10px; padding: 7px 9px }
+  #questHud strong { font-size: 17px }
+  #compass { top: 83px }
+  #party { right: 10px; top: 10px; gap: 3px }
+  .dogCard { min-width: auto; padding: 4px }
+  .dogCard div { font-size: 13px }
+  .dogCard kbd { margin-right: 1px }
+  .hearts { letter-spacing: 0 }
+  #dialogue { grid-template-columns: 79px 1fr }
+  #portraitBlock { padding: 10px 0 10px 10px }
+  #dialogueContent { padding: 11px }
+  #speaker { font-size: 22px }
+  #controls { bottom: 10px; left: 10px; max-width: 75vw; gap: 4px 8px }
+  #saveNote { bottom: 10px; right: 10px }
+}
+</style>
+</head>
+<body>
+<div id="grain"></div>
+<div id="hud" hidden>
+  <div id="questHud"><span class="eyebrow" id="questTag"></span><strong id="questTitle"></strong><p id="objective"></p></div>
+  <div id="compass"><span id="bearing"></span><strong id="place"></strong></div>
+  <div id="party" aria-label="Companion affinity"></div>
+  <div id="labels"></div><div id="dot"></div><div id="prompt" hidden></div>
+  <div id="toast" role="status" hidden></div>
+  <div id="controls"><span><kbd>WASD</kbd> Move · <kbd>Shift</kbd> Trot</span><span id="lookHint">Mouse to look</span><span><kbd>E</kbd> Interact</span><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Dogs</span><span><kbd>Q</kbd> Command wheel</span><span><kbd>J</kbd> Journal</span></div>
+  <div id="saveNote"></div>
+</div>
+<div id="layers">
+  <section id="start" aria-labelledby="gameTitle">
+    <div class="title">
+      <div class="eyebrow">A Saltmarsh Bay story</div>
+      <h1 id="gameTitle">Saltmarsh<br><em>Light</em></h1>
+      <p>You came to keep the lighthouse. Tonight its lamp is out, its keeper is missing, and the last ferry has gone.</p>
+      <button class="primary" id="startButton" disabled>Enter Saltmarsh Bay</button>
+      <div id="loadNote" role="status">Waiting for Flynn, Winnie, and Gus…</div>
+    </div>
+  </section>
+  <section id="dialogue" aria-labelledby="speaker" hidden>
+    <div id="portraitBlock"><canvas id="portrait" width="220" height="240"></canvas></div>
+    <div id="dialogueContent">
+      <header><h2 id="speaker"></h2><span class="eyebrow" id="speakerRole"></span></header>
+      <p id="dialogueLine"></p>
+      <div id="choices"></div>
+    </div>
+  </section>
+  <section id="journal" aria-labelledby="journalTitle" hidden>
+    <div class="modal">
+      <header><div class="eyebrow">The caretaker’s notes</div><button class="secondary" id="closeJournal"><kbd>J</kbd> Close</button></header>
+      <h2 id="journalTitle">Journal</h2><div id="log"></div>
+    </div>
+  </section>
+  <section id="pause" aria-labelledby="pauseTitle" hidden>
+    <div class="modal">
+      <div class="eyebrow">Saltmarsh Bay</div><h2 id="pauseTitle">Take your time.</h2>
+      <p>Click to return to the harbour and capture the mouse.</p><button class="primary" id="resume">Resume walking</button>
+    </div>
+  </section>
+  <section id="wheel" aria-label="Dog command wheel" hidden><div id="wheelCenter"></div></section>
+  <section id="ending" aria-labelledby="endingTitle" hidden>
+    <div class="modal"><div class="eyebrow">The light went out · Epilogue</div>
+      <h2 id="endingTitle"></h2><div id="endingStory"></div><div id="endingDogs"></div>
+      <button class="primary" id="stay">Return to the harbour</button>
+    </div>
+  </section>
+</div>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+
+const $ = id => document.getElementById(id);
+const clamp = THREE.MathUtils.clamp;
+const mix = THREE.MathUtils.lerp;
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const UP = v3(0, 1, 0);
+const SAVE_KEY = 'doggos.saltmarsh-light.v1';
+const SIZE = { Flynn: 1, Winnie: 0.95, Gus: 1.15 };
+const DOG_NAMES = Object.keys(SIZE);
+const START = [4, 10.6];
+const DEBUG = new URLSearchParams(location.search).has('debug');
+function freshState() {
+  return { flags: {}, hearts: { Flynn: 1, Winnie: 1, Gus: 1 }, position: [...START], view: [0.36, 0.015] };
+}
+function readSave() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!saved || !Array.isArray(saved.position) || !Array.isArray(saved.view)) return freshState();
+    const initial = freshState();
+    return { ...initial, ...saved, flags: { ...saved.flags }, hearts: { ...initial.hearts, ...saved.hearts } };
+  } catch {
+    return freshState();
+  }
+}
+const state = readSave();
+const flags = state.flags;
+let yaw = state.view[0];
+let pitch = state.view[1];
+let mode = 'start';
+let toastTimer = 0;
+let saveTimer = 0;
+let elapsed = 0;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.domElement.className = 'world';
+renderer.domElement.tabIndex = 0;
+renderer.domElement.setAttribute('aria-label', 'Saltmarsh Bay game view');
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const effect = new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.16, 0.11, 0.09] });
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x415975);
+scene.fog = new THREE.Fog(0x4e6381, 18, 81);
+const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.045, 182);
+camera.rotation.order = 'YXZ';
+
+const ramp = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
+ramp.needsUpdate = true;
+const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
+const materials = new Map();
+function paint(color, outline = false, lit = true) {
+  const key = [color, outline, lit].join('/');
+  if (materials.has(key)) return materials.get(key);
+  const material = lit ? toon(color) : new THREE.MeshBasicMaterial({ color });
+  if (!outline) material.userData.outlineParameters = { visible: false };
+  materials.set(key, material);
+  return material;
+}
+const geometry = {
+  box: new THREE.BoxGeometry(1, 1, 1),
+  drum: new THREE.CylinderGeometry(.5, .5, 1, 12),
+  tapered: new THREE.CylinderGeometry(.37, .5, 1, 18),
+  cobble: new THREE.CylinderGeometry(.44, .5, 1, 7),
+  rod: new THREE.CylinderGeometry(.5, .5, 1, 6),
+  gem: new THREE.IcosahedronGeometry(.5, 0),
+  egg: new THREE.SphereGeometry(.5, 10, 7),
+  cone: new THREE.ConeGeometry(.5, 1, 12),
+};
+function mesh(parent, shape, color, x, y, z, sx, sy, sz, options = {}) {
+  const part = new THREE.Mesh(geometry[shape] || shape, paint(color, options.outline, !options.glow));
+  part.position.set(x, y, z);
+  part.scale.set(sx, sy, sz);
+  if (options.ry) part.rotation.y = options.ry;
+  if (options.rz) part.rotation.z = options.rz;
+  part.castShadow = Boolean(options.shadow);
+  part.receiveShadow = Boolean(options.receive);
+  parent.add(part);
+  return part;
+}
+function anchor(x, y, z, parent = scene) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  parent.add(g);
+  return g;
+}
+let seed = 7751;
+function rand() {
+  seed = seed * 16807 % 2147483647;
+  return seed / 2147483647;
+}
+function ground(x, z) {
+  const climb = THREE.MathUtils.smoothstep(-z, 22, 40);
+  return climb * Math.max(0, 5.2 - Math.abs(x + 3) * .19);
+}
+const limits = { left: -35, right: 32, back: -48, shore: 13.6 };
+const obstacles = [];
+function block(x, z, width, depth, height = 5, enabled = () => true) {
+  obstacles.push({ x, z, width, depth, height, enabled });
+}
+function walkable(x, z, radius) {
+  if (x - radius < limits.left || x + radius > limits.right || z - radius < limits.back || z + radius > limits.shore) return false;
+  return !obstacles.some(b => b.enabled() && Math.abs(x - b.x) < b.width / 2 + radius && Math.abs(z - b.z) < b.depth / 2 + radius);
+}
+function moveOnGround(pos, x, z, radius) {
+  if (walkable(x, pos.z, radius)) pos.x = x;
+  if (walkable(pos.x, z, radius)) pos.z = z;
+}
+scene.add(new THREE.HemisphereLight(0xe1efff, 0xb28076, 1.39));
+const moonFill = new THREE.DirectionalLight(0xa2cbfb, 1.45);
+moonFill.position.set(-17, 34, -20);
+moonFill.target.position.set(0, 0, -12);
+moonFill.castShadow = true;
+moonFill.shadow.mapSize.set(1024, 1024);
+Object.assign(moonFill.shadow.camera, { left: -39, right: 39, top: 41, bottom: -40, near: 1, far: 105 });
+moonFill.shadow.normalBias = .028;
+moonFill.shadow.bias = -.0003;
+scene.add(moonFill, moonFill.target);
+const bounce = new THREE.DirectionalLight(0xffd0a0, .72);
+bounce.position.set(5, 7, 15);
+scene.add(bounce);
+
+const sky = new THREE.Mesh(new THREE.SphereGeometry(119, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { horizon: { value: new THREE.Color(0x8494a7) }, mid: { value: new THREE.Color(0x40597a) }, night: { value: new THREE.Color(0x172640) } },
+  vertexShader: 'varying vec3 p; void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader: `
+    varying vec3 p; uniform vec3 horizon,mid,night;
+    void main(){
+      float h=normalize(p).y;
+      vec3 c=mix(horizon,mid,smoothstep(-.06,.22,h));
+      c=mix(c,night,smoothstep(.16,.66,h));
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+    }`
+}));
+sky.material.userData.outlineParameters = { visible: false };
+scene.add(sky);
+const moon = mesh(scene, 'egg', 0xffedce, -26, 35, -85, 5.1, 5.1, 5.1, { glow: true });
+moon.material.fog = false;
+const stars = [];
+for (let i = 0; i < 260; i++) {
+  const t = rand() * 2 * Math.PI;
+  const h = .20 + rand() * .74;
+  const r = 100 * Math.sqrt(1 - h * h);
+  stars.push(r * Math.sin(t), h * 100, r * Math.cos(t));
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute('position', new THREE.Float32BufferAttribute(stars, 3));
+scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe2eee9, size: .12, opacity: .67, transparent: true, fog: false })));
+
+function radialTexture(stops) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [stop, color] of stops) gradient.addColorStop(stop, color);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 128, 128);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+const haloMap = radialTexture([[0,'#fff6e9ff'],[.17,'#ffdca8b8'],[.47,'#fbc98950'],[1,'#ffc27300']]);
+const shadowMap = radialTexture([[0,'#12182790'],[.43,'#12182765'],[1,'#12182700']]);
+const poolMap = radialTexture([[0,'#ffb85e65'],[.36,'#ffb86e38'],[1,'#ffba7200']]);
+const scentMap = radialTexture([[0,'#effff4ff'],[.26,'#baffdef5'],[.55,'#6cebd589'],[1,'#46ebc700']]);
+function halo(parent, x, y, z, size, opacity = .65, fog = true) {
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloMap, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog }));
+  glow.position.set(x, y, z);
+  glow.scale.set(size, size, 1);
+  parent.add(glow);
+  return glow;
+}
+halo(scene, -26, 35, -84.9, 16, .54, false);
+const diskGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+function groundSprite(parent, map, x, y, z, sx, sz, opacity = 1) {
+  const decal = new THREE.Mesh(diskGeo, new THREE.MeshBasicMaterial({ map, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  decal.material.userData.outlineParameters = { visible: false };
+  decal.position.set(x, y, z);
+  decal.scale.set(sx, 1, sz);
+  parent.add(decal);
+  return decal;
+}
+const terrainGeo = new THREE.PlaneGeometry(75, 67, 75, 67).rotateX(-Math.PI / 2).translate(-1, 0, -18.3);
+const terrainPositions = terrainGeo.attributes.position;
+const terrainColors = [];
+const sod = new THREE.Color(0x66877d);
+const headland = new THREE.Color(0x536b76);
+for (let i = 0; i < terrainPositions.count; i++) {
+  const x = terrainPositions.getX(i), z = terrainPositions.getZ(i);
+  terrainPositions.setY(i, ground(x, z) - .038);
+  const c = sod.clone().lerp(headland, .32 + .19 * Math.sin(x * .38 + z * .19) + rand() * .23);
+  terrainColors.push(c.r, c.g, c.b);
+}
+terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(terrainColors, 3));
+terrainGeo.computeVertexNormals();
+const terrain = new THREE.Mesh(terrainGeo, toon(0xffffff, { vertexColors: true }));
+terrain.material.userData.outlineParameters = { visible: false };
+terrain.receiveShadow = true;
+scene.add(terrain);
+mesh(scene, 'box', 0x516271, -1, -.52, 14.9, 75, 1.04, .9, { receive: true });
+
+const tideMaterial = new THREE.ShaderMaterial({
+  uniforms: { time: { value: 0 }, nearColor: { value: new THREE.Color(0x426a7a) }, farColor: { value: new THREE.Color(0x687d95) } },
+  vertexShader: `varying vec3 w; void main(){vec4 world=modelMatrix*vec4(position,1.);w=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`,
+  fragmentShader: `
+    uniform float time; uniform vec3 nearColor,farColor; varying vec3 w;
+    void main(){
+      float d=length(w.xz-cameraPosition.xz);
+      float wave=sin(w.z*3.6+sin(w.x*.52)+time*.85)*.5+.5;
+      float breakUp=sin(w.x*1.2+w.z*.38+time*.17)*.5+.5;
+      float shore=1.-smoothstep(14.8,20.5,w.z);
+      vec3 c=mix(nearColor,farColor,smoothstep(7.,105.,d));
+      c+=smoothstep(.84,.98,wave)*smoothstep(.39,.86,breakUp)*(.052+shore*.08)*(1.-smoothstep(40.,112.,d))*vec3(.55,.8,.9);
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+    }`
+});
+tideMaterial.userData.outlineParameters = { visible: false };
+const tide = new THREE.Mesh(new THREE.PlaneGeometry(270, 230).rotateX(-Math.PI / 2), tideMaterial);
+tide.position.set(0, -.7, 30);
+scene.add(tide);
+
+function batch(shape, items, color, receive = false) {
+  const result = new THREE.InstancedMesh(geometry[shape], paint(color), items.length);
+  const dummy = new THREE.Object3D();
+  const tint = new THREE.Color();
+  for (const [i, item] of items.entries()) {
+    const [x,y,z,sx,sy,sz,ry,brightness] = item;
+    dummy.position.set(x,y,z);
+    dummy.scale.set(sx,sy,sz);
+    dummy.rotation.y = ry || 0;
+    dummy.updateMatrix();
+    result.setMatrixAt(i, dummy.matrix);
+    if (brightness) result.setColorAt(i, tint.setScalar(brightness));
+  }
+  result.receiveShadow = receive;
+  result.computeBoundingSphere();
+  scene.add(result);
+}
+function paving(x1, x2, z1, z2, stoneColor) {
+  const stones = [];
+  for (let z = z1; z < z2; z += .47) {
+    for (let x = x1 + (Math.round((z-z1)/.47)%2)*.25; x < x2; x += .56) {
+      const f = rand();
+      stones.push([x, ground(x,z) + .014, z, .49 + f*.10, .051, .40 + rand()*.08, (rand()-.5)*.22, .66 + f*.36]);
+    }
+  }
+  batch('cobble', stones, stoneColor, true);
+}
+paving(-30, 26, 6.3, 13.45, 0xa7a19b);
+paving(-6.4, 6.8, -21, 6.3, 0x9c9b96);
+paving(-14.7, -6.4, -1.9, 6.3, 0xb2a3a0);
+paving(6.8, 18.9, -8.2, -4.8, 0xb2aa9e);
+paving(-5.1, -.8, -40.6, -21, 0xa6a197);
+const tufts = [];
+const rocks = [];
+for (let i = 0; i < 1940; i++) {
+  const x = -34 + rand() * 65, z = -49 + rand() * 55;
+  if (Math.abs(x) < 7 && z > -21 || Math.abs(x + 3) < 2.5 && z < -20 || z > -3 && x < -6 && x > -15 || z > -9 && z < -4 && x > 7 && x < 19) continue;
+  const f = rand();
+  tufts.push([x, ground(x,z)+.09, z, .12+f*.18, .12+f*.35, .12+f*.12, rand()*6, .45+f*.55]);
+  if (i % 15 === 0) rocks.push([x, ground(x,z)+.06, z, .35+f*.7, .18+f*.4, .25+f*.58, rand()*6, .56+f*.44]);
+}
+batch('cone', tufts, 0x7d9b7d);
+batch('gem', rocks, 0x809296);
+for (let i = 0; i < 39; i++) {
+  const z = -16 - rand() * 44;
+  const x = (rand() > .5 ? 1 : -1) * (23 + rand() * 34);
+  const g = anchor(x, ground(x,z), z);
+  const h = 2 + rand() * 3.2;
+  mesh(g, 'rod', 0x554957, 0, h*.4, 0, .29,h*.8,.3);
+  for (let j = 0; j < 3; j++) mesh(g,'cone',j%2 ? 0x3e5f68 : 0x537879,0,h*(.57+.22*j),0,h*(.55-.12*j),h*.61,h*(.51-.10*j));
+}
+
+const brick = 0x757f85;
+const timber = 0x674c51;
+const lampGlass = 0xffca78;
+function signTexture(text, background = '#304953', foreground = '#ffdeb1') {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = background;
+  ctx.fillRect(0,0,512,128);
+  ctx.strokeStyle = foreground;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(11,11,490,106);
+  ctx.fillStyle = foreground;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 45px Georgia';
+  ctx.fillText(text,256,65,459);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+function sign(parent, text, x, y, z, width, color) {
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(width, width/4), new THREE.MeshBasicMaterial({ map: signTexture(text,color), side: THREE.DoubleSide }));
+  board.material.userData.outlineParameters = { visible: false };
+  board.position.set(x,y,z);
+  parent.add(board);
+  return board;
+}
+function windowFrame(g, x, y, z, w = .8, h = 1.18, tint = lampGlass) {
+  mesh(g,'box',0x4f5051,x,y,z,w+.18,h+.18,.13);
+  mesh(g,'box',tint,x,y,z+.076,w,h,.035,{ glow: true });
+  mesh(g,'box',0x805856,x,y,z+.109,.055,h,.04);
+  mesh(g,'box',0x805856,x,y,z+.109,w,.055,.04);
+  mesh(g,'box',0xc6a58b,x,y-h/2-.11,z+.02,w+.33,.12,.24);
+  halo(g,x,y,z+.135,Math.max(w,h)*1.7,.21);
+}
+function roof(g, w, d, h, rise, color) {
+  const geo = new THREE.BufferGeometry();
+  const a = w/2, b = d/2;
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([
+    -a,0,b,a,0,b,0,rise,b, a,0,-b,-a,0,-b,0,rise,-b,
+    -a,0,-b,-a,0,b,0,rise,b, -a,0,-b,0,rise,b,0,rise,-b,
+    a,0,b,a,0,-b,0,rise,-b, a,0,b,0,rise,-b,0,rise,b,
+  ],3));
+  geo.computeVertexNormals();
+  mesh(g,geo,color,0,h,0,1,1,1,{ outline: true, shadow: true });
+  mesh(g,'box',color,0,h+rise,0,.19,.14,d+.11);
+  for (const side of [-1,1]) {
+    for (let j = 0; j < 5; j++) {
+      const t = j / 5;
+      mesh(g,'box',j%2 ? color : 0x6f6673,side*a*t,h+rise*(1-t)+.045,0,.075,.053,d+.06);
+    }
+  }
+}
+function house(x,z,w,d,h,wall,top,name) {
+  const g = anchor(x,ground(x,z),z);
+  mesh(g,'box',brick,0,.23,0,w+.19,.54,d+.19);
+  mesh(g,'box',wall,0,h/2+.23,0,w,h,d,{ outline: true, shadow: true, receive: true });
+  roof(g,w+.45,d+.53,h+.23,w*.32,top);
+  const front = d/2 + .013;
+  windowFrame(g,-w*.27,h*.49,front,.88,1.11);
+  windowFrame(g,w*.27,h*.49,front,.88,1.11,0xffd89b);
+  mesh(g,'box',0x495458,0,.98,front+.06,1.13,1.96,.16);
+  mesh(g,'box',timber,0,.96,front+.154,.92,1.74,.065);
+  mesh(g,'gem',0xe7bc72,.3,.88,front+.23,.13,.13,.13);
+  mesh(g,'box',0x596773,0,.13,front+.24,1.35,.25,.6);
+  mesh(g,'box',brick,w*.29,h+w*.22,-d*.22,.52,1.63,.53,{shadow:true});
+  mesh(g,'box',0x504b59,w*.29,h+w*.22+.79,-d*.22,.67,.18,.67);
+  if (name) sign(g,name,0,h*.78,front+.14,w*.65,'#693d45');
+  block(x,z,w,d,h + w*.32+.33);
+  return g;
+}
+const bakery = house(-11.2,-5.1,6.3,5,3.65,0xd39c82,0x82535f,'MARLOW’S BAKERY');
+for (let i = 0; i < 12; i++) {
+  mesh(bakery,'box',i%2 ? 0xf1c298 : 0xab6262,-2.84+i*.52,2.47,3.18,.53,.09,1.32,{ rz: 0 }).rotation.x = .17;
+  mesh(bakery,'box',i%2 ? 0xf1c298 : 0xab6262,-2.84+i*.52,2.26,3.83,.53,.24,.12);
+}
+house(-20.1,-7.1,5.3,6,4.5,0x829ba1,0x5f6077);
+house(-27,-9.9,5,5.5,3.9,0xb9a28a,0x756177);
+house(9.6,-17.7,5.4,5.6,4.2,0x94aca7,0x69677c);
+house(1.5,-18.9,5.2,5,4,0xe1c1a0,0x725c66);
+house(-9.3,-18.4,5.5,5.3,3.5,0xb1a7a9,0x63677a);
+house(26.1,-4.4,4.9,5.1,3.5,0xc09590,0x6e566e);
+house(-29.5,1.8,4,5.1,3.2,0xb5a292,0x6d566c);
+house(11.9,-.9,4.2,4.1,3.6,0x7da5a2,0x606575);
+
+const chapel = anchor(17.3,0,-12.4);
+mesh(chapel,'box',0xbcbab0,0,1.85,0,6.6,3.7,6.2,{ outline:true,shadow:true,receive:true });
+roof(chapel,6.91,6.52,3.71,2.12,0x66778b);
+mesh(chapel,'box',0xc3b5aa,0,3.29,-.7,2.15,6.58,2.33,{ outline:true,shadow:true });
+mesh(chapel,'cone',0x65748b,0,7.36,-.7,2.97,2.06,2.97,{ outline:true,shadow:true });
+mesh(chapel,'gem',0xcfaa73,0,8.56,-.7,.24,.65,.24);
+for (const x of [-2.13,2.13]) windowFrame(chapel,x,1.96,3.11,.64,1.47,0xf4bf83);
+windowFrame(chapel,0,5.64,.49,.8,1.2,0xffd58d);
+mesh(chapel,'box',0x527176,0,1.02,3.14,1.45,2.03,.13);
+mesh(chapel,'box',0x847777,0,.09,3.46,2.3,.19,.7);
+sign(chapel,'ST. BRINE',0,2.89,3.18,2.38,'#465d64');
+block(17.3,-12.4,6.6,6.2,3.7);
+const clapperModel = anchor(18.75,4.06,-8.89);
+mesh(clapperModel,'rod',0xf3a962,0,0,0,.12,.45,.12,{ rz:-.37,glow:true });
+mesh(clapperModel,'egg',0xffca80,.08,.21,0,.22,.23,.24,{glow:true});
+halo(clapperModel,0,.12,.03,1.04,.47);
+const roofLadder = anchor(20.85,0,-9.49);
+for (const x of [-.19,.19]) mesh(roofLadder,'box',0xb08362,x,1.94,0,.087,3.87,.09);
+for (let i = 0; i < 12; i++) mesh(roofLadder,'box',0xc29a70,0,.19+i*.315,0,.48,.073,.088);
+const chapelSteps = anchor(17.3,0,-8.95);
+for (let i=0; i<3; i++) mesh(chapelSteps,'box',0x8c9198,0,.035+i*.073,.52-i*.23,2.5,.08+i*.14,.3);
+
+const shedX = -21.9, shedZ = 2.9, doorZ = shedZ + 2.7;
+const boathouse = anchor(shedX,0,shedZ);
+mesh(boathouse,'box',0x896363,0,1.87,-2.55,6.4,3.74,.28,{shadow:true});
+for (const side of [-1,1]) {
+  mesh(boathouse,'box',0x876765,side*3.13,1.87,0,.25,3.74,5.5,{shadow:true});
+  mesh(boathouse,'box',0x97716b,side*2.13,1.87,2.6,2.0,3.74,.28,{shadow:true});
+  block(shedX+side*3.13,shedZ,.25,5.5,3.74);
+  block(shedX+side*2.13,doorZ,2,.32,3.7);
+}
+block(shedX,shedZ-2.55,6.3,.27,3.74);
+block(shedX,doorZ,2.3,.29,2.79, () => !plateReleased());
+roof(boathouse,6.73,5.85,3.72,1.62,0x656b80);
+for (const side of [-1,1]) windowFrame(boathouse,side*2.05,1.82,2.76,.65,.86);
+sign(boathouse,'OLD BOATHOUSE',0,3.33,2.87,3.83,'#6d4548');
+const door = anchor(0,0,2.74,boathouse);
+mesh(door,'box',0x594d59,0,1.32,0,2.27,2.68,.2,{ outline:true });
+for (let i=0; i<8; i++) mesh(door,'box',i%2?0x7a5f65:0x6c5965,-.98+i*.28,1.29,.12,.255,2.58,.06);
+mesh(door,'box',0xaa8c76,0,1.61,.175,2.25,.15,.08);
+mesh(door,'gem',0xe7ac68,.34,1.21,.22,.19,.17,.13,{glow:true});
+for (let i=0; i<12; i++) mesh(boathouse,'box',i%2 ? 0x756060 : 0x806562,-2.86+i*.52,.004,0,.49,.065,5.15,{receive:true});
+const plate = anchor(-23.68,0,6.4);
+const plateTop = mesh(plate,'box',0xb69163,0,.068,0,1.04,.13,1.04,{outline:true});
+mesh(plate,'box',0x605e64,0,.029,0,1.19,.08,1.2);
+for (const x of [-.36,.36]) for (const z of [-.36,.36]) mesh(plate,'gem',0xf0c981,x,.15,z,.14,.07,.14);
+const backLantern = anchor(-2.09,0,-1.59,boathouse);
+mesh(backLantern,'box',0x665459,0,.43,0,.68,.86,.64);
+mesh(backLantern,'box',0xffbd6c,0,1.03,0,.2,.3,.21,{glow:true});
+mesh(backLantern,'cone',0x5e535b,0,1.23,0,.35,.18,.36);
+halo(backLantern,0,1.06,0,1.9,.47);
+groundSprite(backLantern,poolMap,0,.068,0,3.8,3.7,.77);
+const caseGroup = anchor(-18.45,0,6.86);
+mesh(caseGroup,'box',0x8c6557,0,.41,0,1.29,.82,.85,{outline:true,shadow:true});
+mesh(caseGroup,'box',0x6b4f47,0,.85,0,1.44,.13,.95);
+for (const x of [-.44,.44]) mesh(caseGroup,'box',0x9b806a,x,.45,.45,.12,.86,.1);
+mesh(caseGroup,'box',0xeac37e,0,.54,.48,.24,.18,.08,{glow:true});
+block(-18.45,6.86,1.29,.85,.95);
+
+const tower = anchor(-3,ground(-3,-41)-.08,-41);
+mesh(tower,'drum',0xa1a0a1,0,.33,0,6.75,.75,6.75,{shadow:true,receive:true});
+mesh(tower,'tapered',0xe5d7bf,0,4.34,0,4.65,8.2,4.65,{ outline:true,shadow:true });
+for (const y of [2.74,5.63]) {
+  const dia = 4.72 - (y-.26)*.148;
+  const bandGeo = new THREE.CylinderGeometry(dia*.5-.075,dia*.5+.075,1.16,18);
+  mesh(tower,bandGeo,0xb65d65,0,y,0,1,1,1,{outline:true});
+}
+mesh(tower,'drum',0x485e70,0,8.57,0,5.15,.39,5.15,{outline:true});
+for (let i=0;i<14;i++) {
+  const a = i*Math.PI/7;
+  mesh(tower,'rod',0x576c7c,Math.cos(a)*2.34,9.08,Math.sin(a)*2.34,.105,.95,.105);
+}
+const rail = mesh(tower,new THREE.TorusGeometry(2.34,.065,6,30),0x738290,0,9.56,0,1,1,1);
+rail.rotation.x = Math.PI/2;
+const lens = mesh(tower,'drum',0x5a798c,0,9.66,0,3.27,1.89,3.27);
+for (let i=0;i<10;i++) {
+  const a = i*Math.PI/5;
+  mesh(tower,'rod',0x475769,Math.cos(a)*1.61,9.7,Math.sin(a)*1.61,.18,2.15,.18);
+}
+mesh(tower,'cone',0x845763,0,11.3,0,4.37,1.77,4.37,{ outline:true });
+mesh(tower,'gem',0xe7c28c,0,12.38,0,.33,.58,.33);
+mesh(tower,'box',0x354f62,0,1.06,2.23,1.15,2.1,.24,{outline:true});
+mesh(tower,'box',0xd2986c,0,1.17,2.37,.58,.37,.07);
+mesh(tower,'box',0x965f53,1.83,.75,1.46,.54,.81,.48,{ outline:true });
+mesh(tower,'box',0xffb66b,1.83,.89,1.73,.29,.17,.045,{glow:true});
+sign(tower,'SALT POINT',0,2.56,2.36,2.18);
+block(-3,-41,4.1,4.1,10);
+const beamPivot = anchor(0,9.7,0,tower);
+const beamMat = new THREE.ShaderMaterial({
+  transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending,
+  vertexShader: 'varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader: `varying vec2 st;void main(){gl_FragColor=vec4(1.,.82,.54,pow(st.y,1.3)*.16);}`
+});
+const beam = new THREE.Mesh(new THREE.ConeGeometry(5.7,66,24,1,true),beamMat);
+beam.rotation.z = Math.PI/2;
+beam.position.x = 33;
+beamPivot.add(beam);
+const lensHalo = halo(tower,0,9.67,.1,11,.75,false);
+const beaconLightMaterial = paint(0xffcf82,false,false);
+const beaconDarkMaterial = lens.material;
+
+function lamp(x,z) {
+  const g = anchor(x,ground(x,z),z);
+  mesh(g,'drum',0x596878,0,.16,0,.45,.33,.45);
+  mesh(g,'rod',0x4e6272,0,1.39,0,.13,2.8,.13);
+  mesh(g,'box',0x546171,0,2.56,0,.4,.13,.4);
+  mesh(g,'box',0xffcf87,0,2.83,0,.31,.47,.31,{glow:true});
+  mesh(g,'cone',0x58545e,0,3.15,0,.65,.34,.65);
+  mesh(g,'gem',0xd6a075,0,3.39,0,.12,.18,.12);
+  halo(g,0,2.84,0,2.66,.58);
+  groundSprite(g,poolMap,0,.062,0,5.6,5.2,.8);
+}
+for (const [x,z] of [[-8.55,4.4],[1.4,6.2],[9.2,9],[-14.9,10.47],[-24.6,8.9],[17.9,-5.9],[5.7,-8],[-5.9,-13],[-.25,-24],[-5.45,-34],[22.6,7.8],[-1,-38]]) lamp(x,z);
+function barrel(x,z,size = 1) {
+  const g = anchor(x,ground(x,z),z);
+  g.scale.setScalar(size);
+  mesh(g,'drum',0x9b715f,0,.43,0,.69,.84,.69,{outline:true,shadow:true});
+  for (const y of [.19,.69]) mesh(g,'drum',0x586674,0,y,0,.716,.077,.716);
+  mesh(g,'drum',0x765b52,0,.865,0,.59,.04,.59);
+  return g;
+}
+for (const p of [[-17.4,8.4,1],[-16.6,8.7,.83],[-25.4,6.6,1],[-27.6,8.4,.87],[-7.6,12.55,1],[11.3,12.8,.87],[13.5,12.8,1],[-14.65,-1.8,.7],[21.6,-8,.77],[3.4,-37.6,.8]]) barrel(...p);
+for (const x of [-31,-26,-21,-16,-11,-6,-1,4,9,14,19,24,29]) {
+  mesh(scene,'rod',0x765f5a,x,.2,13.56,.3,1.4,.3);
+  mesh(scene,'rod',0xb1a38d,x,.91,13.56,.33,.15,.33);
+  const next = x+4.9;
+  if (next < 30) {
+    const points = [v3(x,.48,13.57),v3(x+2.45,.19,13.57),v3(next,.48,13.57)];
+    mesh(scene,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),8,.024,4,false),0xdbb099,0,0,0,1,1,1);
+  }
+}
+function boat(x,z,color,rotation,scale) {
+  const g = anchor(x,-.58,z);
+  g.rotation.y = rotation;
+  g.scale.setScalar(scale);
+  const lower = mesh(g,'egg',color,0,0,0,2.18,.68,5.55,{outline:true});
+  lower.rotation.z = .045;
+  mesh(g,'egg',0x635567,0,.24,0,1.91,.22,4.75);
+  for (const offset of [-1.14,0,1.04]) mesh(g,'box',0xb59278,0,.35,offset,1.63,.13,.39);
+  mesh(g,'rod',0xaf9078,0,1.57,.38,.11,2.65,.11);
+  mesh(g,'cone',0xe8be95,.54,2.01,.43,1.18,1.64,.1);
+  return g;
+}
+const boats = [boat(-14.8,19.4,0xb87272,-.45,.87),boat(-25.1,24,0x839c9a,.91,.72),boat(10.8,18.3,0x9a776f,.76,.89),boat(24,25.4,0x8b9cac,.61,.7)];
+const pier = anchor(18.9,-.1,16);
+for (let i=0; i<17; i++) mesh(pier,'box',i%2?0x9a8074:0xa48c7a,0,0,i*.31-2,2.45,.13,.29);
+for (const x of [-1.06,1.06]) for (const z of [-1.77,.2,2.7]) mesh(pier,'rod',0x80686b,x,-.29,z,.19,1.69,.19);
+
+function bunting(a, b) {
+  const points = [a,a.clone().lerp(b,.5).add(v3(0,-.78,0)),b];
+  const curve = new THREE.CatmullRomCurve3(points);
+  mesh(scene,new THREE.TubeGeometry(curve,16,.018,4,false),0x8e746f,0,0,0,1,1,1);
+  const flags = new THREE.BufferGeometry();
+  flags.setAttribute('position',new THREE.Float32BufferAttribute([-.17,0,0,.17,0,0,0,-.31,0,.17,0,0,-.17,0,0,0,-.31,0],3));
+  flags.computeVertexNormals();
+  for (let i=1; i<20; i++) {
+    const p = curve.getPoint(i/20);
+    mesh(scene,flags,[0xba777b,0xf3bd80,0x86b9b1,0xd3b0a0][i%4],p.x,p.y,p.z,1,1,1,{ ry:.07*Math.sin(i*3) });
+  }
+}
+bunting(v3(-13.8,3.24,-1.4),v3(11.9,3.7,1.18));
+bunting(v3(-18.7,3.75,5.72),v3(-7.9,2.92,10.17));
+const post = anchor(-5.6,0,-3.8);
+mesh(post,'box',0x76655c,0,.91,0,.17,1.82,.19);
+sign(post,'SALT POINT ↑',.35,1.52,.11,1.86);
+sign(post,'← BAKERY',-.34,1.11,.12,1.62,'#67484d');
+sign(post,'ST. BRINE →',.37,.71,.13,1.68);
+const dockSign = anchor(6.4,0,10.21);
+mesh(dockSign,'box',0x806f64,0,.84,0,.18,1.67,.2);
+sign(dockSign,'SALTMARSH BAY',0,1.33,.13,2.36);
+
+const cast = {
+  nora: { name:'Nora Vale', role:'Harbour warden', at:[-1.9,4.24], turn:.22, coat:0x407f86, cap:0x2b525f, skin:0xd39879, hair:0x55434b, collar:0xf2ad71, hat:'cap' },
+  edie: { name:'Edie Marlow', role:'Baker', at:[-10.84,-.47], turn:-.16, coat:0xb25e72, cap:0xefb2a1, skin:0xf0b78f, hair:0x523b46, collar:0xffd3a0, hat:'kerchief' },
+  iona: { name:'Iona Reed', role:'Bell keeper', at:[16.05,-7.31], turn:.12, coat:0x6a73a3, cap:0x536687, skin:0x9c685e, hair:0x373542, collar:0xc8bcb2, hat:'hood' },
+  tom: { name:'Tom Bell', role:'Retired harbourmaster', at:[4.38,-13.52], turn:-.4, coat:0x926c55, cap:0x634e55, skin:0xd8a981, hair:0xd4c5b5, collar:0xc1ae97, hat:'cap' },
+  rowan: { name:'Rowan Pike', role:'Deckhand', at:[-15.1,8.79], turn:.19, coat:0x687e69, cap:0xa67a51, skin:0xc58a6d, hair:0x765447, collar:0xf4bd85, hat:'knit' },
+  mags: { name:'Mags Trevelyan', role:'Lighthouse keeper', at:[-21.92,2.06], turn:.08, coat:0x9b6570, cap:0x6d5e70, skin:0xe0ad91, hair:0xd2c1b7, collar:0xd8bea3, hat:'knit' },
+};
+function figure(p) {
+  const [x,z] = p.at;
+  const g = anchor(x,ground(x,z),z);
+  g.rotation.y = p.turn;
+  const upper = anchor(0,0,0,g);
+  groundSprite(g,shadowMap,0,.058,.1,1.23,.99);
+  for (const side of [-1,1]) {
+    mesh(g,'box',0x434e60,side*.132,.35,0,.205,.62,.23,{outline:true});
+    mesh(g,'box',0x51444f,side*.135,.105,.085,.237,.21,.38);
+    mesh(upper,'egg',p.coat,side*.325,.977,0,.24,.62,.27,{outline:true,rz:side*.12});
+    mesh(upper,'egg',p.skin,side*.356,.74,.035,.141,.17,.145);
+  }
+  mesh(upper,'tapered',p.coat,0,.945,0,.65,.66,.45,{outline:true,shadow:true}).rotation.z = Math.PI;
+  mesh(upper,'drum',p.collar,0,1.293,0,.33,.135,.31);
+  const head = anchor(0,1.54,0,upper);
+  mesh(head,'egg',p.hair,0,.05,-.048,.5,.51,.4,{outline:true});
+  mesh(head,'egg',p.skin,0,-.018,.035,.425,.45,.39,{outline:true});
+  for (const side of [-1,1]) {
+    mesh(head,'egg',0x352d3a,side*.077,.003,.209,.046,.056,.028);
+    mesh(head,'box',p.hair,side*.086,.06,.223,.078,.018,.014,{rz:side*.06});
+  }
+  mesh(head,'gem',p.skin,0,-.046,.229,.085,.08,.09);
+  mesh(head,'box',0x844d51,.015,-.103,.198,.074,.015,.027,{rz:.1});
+  const cap = mesh(head,'egg',p.cap,0,.172,-.016,.53,.28,.45,{outline:true, shadow:true});
+  if (p.hat === 'cap') mesh(head,'egg',p.cap,.02,.103,.157,.52,.067,.36,{outline:true});
+  if (p.hat === 'kerchief') {
+    cap.rotation.z = .23;
+    mesh(head,'gem',p.cap,-.22,.135,-.11,.25,.22,.14,{outline:true});
+  }
+  if (p.hat === 'hood') mesh(head,'egg',p.cap,0,.022,-.089,.578,.62,.44,{outline:true}).renderOrder = -1;
+  if (p.hat === 'knit') {
+    mesh(head,'drum',p.cap,0,.112,0,.53,.094,.44);
+    mesh(head,'gem',p.collar,0,.307,-.025,.143,.143,.143);
+  }
+  if (p === cast.tom) {
+    for (const side of [-1,1]) mesh(head,'egg',p.hair,side*.057,-.083,.229,.147,.056,.042,{rz:side*.17});
+    mesh(g,'rod',0x64515a,.35,.429,.18,.08,.86,.08,{rz:-.08});
+  }
+  return {g,upper,head};
+}
+for (const [id,p] of Object.entries(cast)) {
+  Object.assign(p,figure(p));
+  block(p.at[0],p.at[1],.36,.34,1.3,() => id !== 'rowan' || flags.verdict !== 'escape');
+}
+const pipBowl = anchor(3.74,0,-14.13);
+mesh(pipBowl,'drum',0x5e8e9c,0,.045,0,.37,.09,.35);
+mesh(pipBowl,'drum',0x685e69,0,.097,0,.28,.019,.259);
+const pipRim = mesh(pipBowl,new THREE.TorusGeometry(.154,.031,5,16),0x7ba8a7,0,.088,0,1,1,1);
+pipRim.rotation.x = Math.PI/2;
+const raccoons = anchor(-15.05,0,-7.1);
+function raccoon(x,z,s) {
+  const g = anchor(x,0,z,raccoons);
+  g.scale.setScalar(s);
+  mesh(g,'egg',0x8b8293,0,.25,0,.43,.42,.64,{outline:true});
+  mesh(g,'egg',0xb2a9a3,0,.46,.2,.41,.32,.31,{outline:true});
+  for (const side of [-1,1]) {
+    mesh(g,'gem',0x645667,side*.145,.602,.18,.135,.151,.12);
+    mesh(g,'egg',0x4b424f,side*.077,.477,.326,.155,.089,.074,{rz:side*.35});
+    mesh(g,'gem',0xeacda9,side*.078,.485,.36,.035,.032,.032);
+  }
+  mesh(g,'egg',0x4e424f,0,.43,.365,.074,.052,.1);
+  for (let i=0;i<5;i++) mesh(g,'egg',i%2?0x574e63:0x9c909a,.11+i*.055,.23+i*.04,-.28-i*.064,.205-i*.018,.156,.15);
+  return g;
+}
+const kits = [raccoon(0,0,1),raccoon(-.43,.37,.54),raccoon(.36,.48,.62)];
+const muffin = anchor(-15.51,0,-7.33,raccoons.parent);
+mesh(muffin,'rod',0xd49a69,0,.105,0,.24,.19,.24);
+mesh(muffin,'egg',0xffbb6b,0,.24,0,.32,.26,.34,{outline:true});
+const flourModel = anchor(-12.9,0,-.99);
+mesh(flourModel,'box',0xc9a887,0,.09,0,.67,.17,.48,{ry:.21});
+mesh(flourModel,'box',0xe4cbb0,0,.13,0,.62,.13,.52,{ry:-.21});
+mesh(flourModel,'egg',0xf9e0c0,.19,.237,.09,.4,.17,.35);
+
+const targets = new Map();
+function target(id, name, x, z, height, options = {}) {
+  const t = { id, name, at:v3(x,ground(x,z)+height,z), radius:.45, range:4.4, enabled:() => true, ...options };
+  const label = document.createElement('div');
+  label.className = 'world-label';
+  label.hidden = true;
+  $('labels').append(label);
+  t.label = label;
+  targets.set(id,t);
+  return t;
+}
+for (const [id,p] of Object.entries(cast)) {
+  target(id,p.name,...p.at,1.31,{
+    labelHeight:.8, radius:.54, open:id,
+    enabled:() => !(id === 'rowan' && flags.verdict === 'escape') && (id !== 'mags' || plateReleased() || flags.magsFreed),
+  });
+}
+target('shutter','Lighthouse inspection box',-1.14,-39.25,.89,{open:'shutter', radius:.52});
+target('crate','Waxed freight crate',-18.45,7.13,.57,{open:'crate',radius:.68, enabled:() => flags.mainScent});
+target('plate','Boathouse pressure plate',-23.68,6.4,.12,{open:'plate',radius:.66});
+target('door','Boathouse door',shedX,doorZ+.27,1.38,{open:'door', radius:.77});
+target('clapper','Bell clapper on the roof',18.83,-8.87,4.25,{open:'clapper',range:10,radius:.52,enabled:() => flags.bellStarted && !flags.clapper});
+target('ladder','Chapel ladder',20.85,-9.43,1.56,{open:'ladder',radius:.5,enabled:() => flags.bellStarted && !flags.clapper});
+target('flour','Flour sacks',-12.72,-.93,.27,{open:'flour',radius:.53,enabled:() => flags.muffinStarted && !flags.muffinVerdict});
+target('raccoons','The muffin thieves',-15.03,-6.79,.51,{open:'raccoons',radius:.65,enabled:() => flags.muffinScent && !flags.muffinVerdict});
+target('ferry','North ferry landing',18.92,13.03,.31,{open:'ferry',radius:.75});
+
+const mainTrail = [
+  [-1.05,-38.8],[-2.65,-35],[-2.63,-31],[-2.4,-26],[-3.55,-21.7],[-4.6,-17.7],
+  [-5.73,-14.6],[-6.82,-10.8],[-7.13,-6.8],[-6.64,-3.7],[-7.85,-.03],[-8.07,3.1],
+  [-10.1,5.74],[-13.78,7.19],[-16.52,7.24],[-18.09,7.22],
+];
+const muffinTrail = [[-12.87,-.67],[-14.62,-.53],[-15.17,-2.5],[-15.29,-4.9],[-15.26,-6.5],[-15.05,-7.08]];
+const trails = [
+  buildTrail(mainTrail,0xa4ffe1,() => flags.mainScent && !flags.ledger),
+  buildTrail(muffinTrail,0xffdda1,() => flags.muffinScent && !flags.sawRaccoons),
+];
+function buildTrail(points,color,visible) {
+  const curve = new THREE.CatmullRomCurve3(points.map(([x,z]) => v3(x,ground(x,z)+.16,z)));
+  const count = Math.ceil(curve.getLength() * 4.2);
+  const data = new Float32Array(count * 3);
+  for (let i=0; i<count; i++) {
+    const p = curve.getPointAt(i/(count-1));
+    p.y = ground(p.x,p.z) + .18 + rand()*.18;
+    p.x += (rand()-.5)*.36;
+    p.toArray(data,i*3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(data.slice(),3));
+  const particles = new THREE.Points(geo,new THREE.PointsMaterial({
+    color,map:scentMap,size:.31,opacity:.91,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,alphaTest:.04,
+  }));
+  scene.add(particles);
+  return { particles,data,visible };
+}
+
+function setFlag(key, value = true) {
+  flags[key] = value;
+  updateStatus();
+  save();
+}
+function bond(name, amount = 1) {
+  state.hearts[name] = clamp(state.hearts[name] + amount,0,5);
+  updateStatus();
+  save();
+}
+function notice(message) {
+  $('toast').textContent = message;
+  $('toast').hidden = false;
+  toastTimer = 4.8;
+}
+function save() {
+  state.position = [player.x,player.z];
+  state.view = [yaw,pitch];
+  try {
+    localStorage.setItem(SAVE_KEY,JSON.stringify(state));
+    $('saveNote').textContent = 'Progress saved';
+  } catch {
+    $('saveNote').textContent = 'Save unavailable';
+  }
+}
+function plateReleased() {
+  return flags.magsFreed || dogs.Flynn?.staying === 'plate';
+}
+
+const leave = { id:'leave', text:'Step away.', close:true };
+const back = (to,text = 'Ask something else.') => ({ id:'back',text,to });
+const choice = (id,text,to,extra = {}) => ({ id,text,to,...extra });
+const section = (line, options) => ({ line, options });
+const gated = (when, run) => ({ when, run, style:'gated' });
+const dialogues = {
+  nora: {
+    entry:() => flags.lit ? 'lit' : flags.verdict ? 'verdict' : flags.magsFreed ? 'rescue' : flags.started ? 'questions' : 'intro',
+    nodes:{
+      intro:section('You’re the relief keeper? I had a room made up for you. Mags said she’d leave the lamp on so you could find the place. That was yesterday.\n\nI’ve counted the ferry lights three times tonight. I can’t see a thing past the point.',[
+        choice('take-job','Tell me where to start.','orders',{run:() => setFlag('started')}),
+        choice('arrival','Who saw Mags last?','arrival'),
+        choice('dogs','You’ve got three more pairs of eyes now.','arrivalDogs'),
+      ]),
+      arrival:section('Rowan Pike carried her oil up on Tuesday, as usual. Edie saw her buy two seed cakes after that. Mags always buys two and complains they’ve sold her too many.\n\nThen somebody took a towboat out after the tide bell. No running lights. No entry in my book.',[
+        choice('take-job','I’ll go up to the lighthouse.','orders',{run:() => setFlag('started')}),
+        back('intro','What happened to the light?'),leave,
+      ]),
+      arrivalDogs:section('That long one has the face of a man who’s just found out what boats cost. And the fast one’s already checked both my pockets.\n\nGood. I’m a harbour warden with no boat and a torch that works if I hit it. I could use the help.',[
+        choice('take-job','We’ll look for Mags. Where first?','orders',{run:() => setFlag('started')}),
+        back('arrival','Who saw her last?'),leave,
+      ]),
+      orders:section('Take Salt Point Road straight up to the lighthouse. Mags built a little inspection box by the door so she could check the shutter in a gale. Look there first.\n\nI’m keeping a flare for the fishing boats. If the fog comes any closer, I’ll need it to find my own feet.',[
+        choice('town','Who knows the old harbour buildings?','town'),leave,
+      ]),
+      questions:section(() => flags.ledger
+        ? 'I know that knot on the wax. The Pike family used it on their eel pots. I taught Rowan to tie it when he was six.'
+        : 'The road forks at the chapel sign. Keep the water at your back and the hill ahead. If you hear a bell, it’ll be a bottle rolling down the street. St. Brine’s has gone quiet too.',[
+        choice('town','Who might help with the old boathouse?','town'),
+        choice('diesel','[Gus sniffs] There’s fish oil over the diesel.','oil',gated(() => flags.crateScent)),
+        choice('ferry','Is there another ferry tonight?','ferry'),leave,
+      ]),
+      town:section('Tom Bell fitted half the locks in town. Find him on Salt Point Road, between the cottages. These days he’d send his tea back for asking too many questions. He used to talk to his dog for hours, though.',[
+        back('questions'),leave,
+      ]),
+      ferry:section('The mail launch leaves at first light from the north landing. The crew take whoever can pay and whoever can carry a sack. In summer they’ll even tell you which is which.',[
+        back('questions'),leave,
+      ]),
+      oil:section('Two smells, two jobs. Diesel masks what’s in the casks. Fish oil is the only thing that’ll get the shutter chain moving again. Whoever stopped the lamp knew how to do it without breaking it.\n\nSomeone from here, then. I’d hoped for worse news from farther away.',[
+        back('questions'),leave,
+      ]),
+      rescue:section('Edie’s putting the kettle on for Mags. That woman will be halfway up Salt Point before she admits she’s cold.\n\nIf Rowan wants to tell you his side, hear him. I’ve spent all winter writing down what people say after it’s too late.',[
+        choice('town','What will happen to the other smugglers?','justice'),leave,
+      ]),
+      justice:section('With that ledger we can meet the buyer in daylight. I can call the coast patrol from the lamp signal as soon as you get it running. They’ll want names, including Rowan’s. I can tell them what I know of him. What they make of it is theirs to decide.',[
+        back('rescue'),leave,
+      ]),
+      verdict:section(() => flags.verdict === 'report'
+        ? 'Rowan asked if he could bring the wool hat his mum made. I said he could bring a whole suitcase if it helped him sit down and tell it straight. Go light the lamp. I’ll hold the line here.'
+        : 'The mail launch took on an extra pair of hands. The patrol will get the ledger at dawn. If they ask whether I looked out over the landing, I’ll say yes. I spent so long looking out I nearly forgot to look down.',[
+        choice('light','I’ll get the lamp going.','orders'),leave,
+      ]),
+      lit:section('There it goes. A window, a mast, then dark again. Give it a minute and the whole bay will know somebody’s home.',[
+        choice('ending','Read the epilogue.',null,{run:showEnding}),leave,
+      ]),
+    },
+  },
+  tom: {
+    entry:() => flags.tomHelp ? 'helped' : flags.comfortTom ? 'soft' : 'closed',
+    nodes:{
+      closed:section('If you’re from the harbour office, I retired. If you’re from the council, I died in April. If you’re selling windows, stand a little to the left. You’re blocking the one I’ve got.',[
+        choice('mags','I’m looking for Mags.','deny'),
+        choice('dog','Was that a dog’s bowl by your step?','dog'),leave,
+      ]),
+      deny:section('Mags knows how to open a door. It’s keeping her on the right side of one that’s always been the trouble.\n\nYou’d best go on before your dogs take root.',[
+        back('closed'),leave,
+      ]),
+      dog:section('Pip’s bowl. She sat out here while I tallied the boats. Some nights I’d walk all the way to the end of the quay with her lead in my hand before I remembered she’d retired too.\n\nNo. You can leave the bowl where it is, thank you.',[
+        back('closed'),leave,
+      ]),
+      soft:section('Is he always this serious? He sat on my boot for a bit and I told him that was a fine place to sit. Wondered when I’d last said something out loud just to hear the answer.',[
+        choice('sit','[Flynn] rests his head on his knee.','memory',gated(() => flags.comfortTom)),
+        choice('mags','I’m worried about Mags.','deny'),leave,
+      ]),
+      memory:section('Pip would stay on the launch treadle for a bit of cheese. The old boathouse uses the same trick. There’s a brass plate to the left of the door. It’s stiff, but a good dog has enough on him to keep it down.\n\nMags asked me about it last month. Said she thought somebody had been using the shed at night. I said they’d be after the copper and went back inside. Should’ve gone with her.',[
+        choice('plate','Flynn can hold the plate while I go in.','helped',{run:() => {if(!flags.tomHelp){setFlag('tomHelp');bond('Flynn');}}}),
+        choice('pip','Tell me one thing about Pip.','pip'),leave,
+      ]),
+      pip:section('She barked at the moon’s reflection in the water until the tide went out. Thought she’d frightened it away. Wouldn’t let me say otherwise.\n\nWhen you find Mags, tell her I’ve still got that book of hers. She can come and get it herself.',[
+        back('memory','Right. The plate by the door.'),leave,
+      ]),
+      helped:section('Brass plate, left of the door. Get Flynn to sit on it before you try the handle.\n\nYou can let him come back to my step if he likes. The bowl doesn’t belong to anybody nowadays.',[
+        choice('pip','What was Pip like?','pip'),leave,
+      ]),
+    },
+  },
+  rowan: {
+    entry:() => flags.verdict ? 'reported' : flags.magsFreed ? 'decision' : flags.rowanHelp ? 'admitted' : flags.ledger ? 'caught' : 'first',
+    nodes:{
+      first:section('Evening. Bit late to be looking for a boat. They’ve all gone home or gone out. I’m just waiting for the tide to turn.',[
+        choice('mags','Have you seen the lighthouse keeper?','oilRun'),
+        choice('away','What’s in the old boathouse?','boats'),leave,
+      ]),
+      oilRun:section('I took Mags her oil. I always take her oil. She put a cake on the empty can and said take it before she changed her mind. That was Tuesday. Ask Edie if you don’t believe me.',[
+        back(() => flags.ledger ? 'caught' : 'first'),leave,
+      ]),
+      boats:section('Cradles for boats they stopped building before I was born. Rope gone green, gull nests. If I had anything worth keeping I wouldn’t put it in there.',[
+        back(() => flags.ledger ? 'caught' : 'first'),leave,
+      ]),
+      caught:section(() => flags.guarded
+        ? 'Right, your dog wins. She can stop stepping in front of me now. I’m staying. You’ve opened that crate, haven’t you?'
+        : 'Somebody’s got into that crate. The seal’s hanging off. Don’t ask me how I know which one you mean.',[
+        choice('ledger','Your initials are beside the nights the light went dark.','truth'),
+        choice('sniff','[Gus sniffs] That oil on your sleeve matches the crate.','truth',gated(() => flags.crateScent)),
+        choice('win','[Winnie holds her ground] Stay. We can still get Mags out.','truth',gated(() => flags.guarded)),
+        leave,
+      ]),
+      truth:section('They paid me to write down when the patrol passed. Mum’s boat was three payments behind and I thought a piece of paper couldn’t do any harm. Then the buyer needed the light off to land the cargo. The last man who said no lost his boat to a fire, and everybody knows how that fire started.\n\nMags caught us at the inspection box. I heard her shouting when they put her in the boathouse. I stood out here and did nothing.',[
+        choice('help','How do we get her out?','admitted',{run:() => setFlag('rowanHelp')}),
+        choice('uncle','Who made you do it?','uncle'),
+        choice('where','How long has she been in there?','days'),
+        leave,
+      ]),
+      uncle:section('My uncle took the money and passed the orders down. I used to fish from his shoulder. He said the buyer could have my mum’s boat on the mud by morning. You can call that a threat. It still sounded like my uncle.',[
+        back('truth','We need to open the boathouse.'),leave,
+      ]),
+      days:section('Since the late tide. Hours. I left a blanket by the back wall in case she could reach it. I don’t expect that’s much use. The door lifts on a counterweight. Tom Bell fitted it. Ask him what holds the weight.',[
+        back('truth','Tell me how to reach her.'),leave,
+      ]),
+      admitted:section(() => flags.tomHelp
+        ? 'The plate’s beside the big door, on the left. The latch only keeps it up while there’s weight on the plate. If she asks who told you, you can say my name.'
+        : 'The door lifts on a counterweight. Tom Bell used to work the old launch there. If he’ll talk to you, he knows where the release is.',[
+        choice('uncle','What did your uncle have over you?','uncle'),leave,
+      ]),
+      decision:section('Mags came past just now. She took the blanket I left and put it back over my shoulders. That was worse than anything I thought she’d say.\n\nPut my whole name in the warden’s book, if you think I ought to answer for it here. Or I can take the mail launch before the buyer finds out I talked. Either way, they should have the ledger.',[
+        choice('report','Give Nora the whole story, including your name.','report',{style:'moral'}),
+        choice('escape','Give Nora the ledger. Get yourself on the mail launch.','escape',{style:'moral'}),
+        choice('thought','What will you do if you leave?','thought'),leave,
+      ]),
+      thought:section('My sister mends nets up the coast. I could mend nets. It’s a thing you can do with your hands and tell people about afterwards.\n\nI can give you the buyer’s landing times before I leave. I’d like to do that much with my name attached, if it’s only in your book.',[
+        back('decision','I’ve made up my mind.'),leave,
+      ]),
+      report:section('I’ll go to the warden’s office. Let me give her the names and tides in my own words. I want Mum to hear I sat down and said it.',[
+        choice('confirm-report','Walk him to Nora and turn in the ledger.',null,{style:'moral',close:true,run:() => decide('report')}),
+        back('decision','Let me think a moment.'),leave,
+      ]),
+      escape:section('I’ll work for the passage. Give Nora the book, and tell her which casks are false-bottomed. She can stop the buyer without waiting to find me. If my uncle asks, tell him the tide took me.',[
+        choice('confirm-escape','Give him time to reach the mail launch.',null,{style:'moral',close:true,run:() => decide('escape')}),
+        back('decision','Let me think a moment.'),leave,
+      ]),
+      reported:section('Nora says I can make tea while she writes. The mugs keep clicking. I think I’ve got the saucers mixed up.',[
+        choice('lamp','I’m going up to the lamp.',null,{close:true}),leave,
+      ]),
+    },
+  },
+  mags: {
+    entry:() => flags.magsFreed ? 'safe' : 'found',
+    nodes:{
+      found:section('Hold that door, pet. I’ve put a spar under the runner. There. Tell whoever’s out there they can take a breath.\n\nYou’ll be the new caretaker. I’d have baked something, but the kitchen in here leaves a little to be desired.',[
+        choice('rescue','Flynn’s holding the plate. Let’s get you out.','why',{run:() => {setFlag('magsFreed');bond('Flynn');releaseFlynn();}}),
+        choice('kiln','Are you hurt?','hurt'),leave,
+      ]),
+      hurt:section('Back of my hand caught the latch. I’ve had worse off a scone. If there’s a way out, though, I’d like to see the sky before I have another sit down.',[
+        back('found','The door is open.'),leave,
+      ]),
+      why:section('I found out what the buyer was doing with the dark water. He told me to leave the shutter down and mind my own business. The coast is my business.\n\nI let the spring down slow when he pulled the chain. Left the lamp whole behind the shutter. Take my keeper’s key. It’ll reset from the inspection box.',[
+        choice('key','Take the keeper’s key. What about Rowan?','rowan',{run:() => setFlag('key')}),
+        choice('shutter','How do I get the lamp back on?','mechanism',{run:() => setFlag('key')}),leave,
+      ]),
+      rowan:section('He did wrong. He also put a blanket where I could reach it. Those are both things he chose. Neither one will do the choosing for you.\n\nHear him out. Whatever you decide, go make the sea a little less black.',[
+        back('safe','What will you do now?'),leave,
+      ]),
+      mechanism:section('Key in the square hole. Turn it till the red flag drops. There’ll be a noise like a drawer falling downstairs when the shutter lifts. That’s how you know it’s working.',[
+        choice('rowan','What should I do about Rowan?','rowan'),leave,
+      ]),
+      safe:section('I used to reckon I could tell who was coming up the steps by how they climbed them. I never allowed for twelve extra paws. I’ll listen out for you from now on.',[
+        choice('key','Ask for the key and the lamp instructions.','mechanism',{run:() => setFlag('key')}),
+        choice('rowan','You knew Rowan, then.','rowan'),leave,
+      ]),
+    },
+  },
+  shutter: {
+    entry:() => flags.lit ? 'lit' : flags.verdict && flags.key ? 'ready' : flags.mainScent ? 'trail' : flags.shutter ? 'inspected' : 'first',
+    nodes:{
+      first:section('The wick diagram inside the brass box has a thumbprint in fresh black grease. A red pin reads SHUTTER DOWN. Someone wound the chain shut from here, with care. A length of wet rope has snagged on the hinge.',[
+        choice('examine','Examine the rope and shutter lever.','inspected',{run:() => {setFlag('started');setFlag('shutter');}}),
+        leave,
+      ]),
+      inspected:section('The wet rope reeks of the quay. Beyond that, there’s a sharp smell you can’t place. Gus has stopped panting. He’s waiting for you to give him the rope.',[
+        choice('sample','Set the rope on the edge for Gus.','sample'),leave,
+      ]),
+      sample:section('Gus’s nose follows the knot from one end to the other. His tail has worked out what to do before the rest of him. Aim at the inspection box and press 3 to send him.',[
+        choice('track','Step back and give him room.',null,{close:true}),back('inspected'),
+      ]),
+      trail:section('The scent drifts down Salt Point Road, through the market lane, then turns west along the quay. Under the shutter lever there’s a square hole for a keeper’s key.',[
+        choice('follow','Follow the lights Gus found.',null,{close:true}),leave,
+      ]),
+      ready:section('The keeper’s key fits in the square hole. Below you, fog has covered the channel. A boat gives two long blasts. You remember what Mags said about the noise the shutter makes.',[
+        choice('relight','Turn the key and lift the shutter.',null,{run:lightBeacon}),
+        choice('wait','Look over the bay a moment.',null,{close:true}),leave,
+      ]),
+      lit:section('The shutter hangs open. Warmth inches into the brass. Far out, another boat answers with one short note, and the dogs lift their heads together.',[
+        choice('ending','Read the epilogue.',null,{run:showEnding}),leave,
+      ]),
+    },
+  },
+  crate: {
+    entry:() => flags.ledger ? 'open' : 'first',
+    nodes:{
+      first:section('Under two boards marked HERRING sits a tin. In it, a ledger lists dates, payments, and short entries in red: SHUTTER. Each night the beam was covered, a cargo was landed. Beside the tide times someone has written R.P.',[
+        choice('ledger','Take the ledger and copy the landing dates.','open',{run:() => setFlag('ledger')}),
+        choice('sample','Check the grease under the lid.','sample'),
+        leave,
+      ]),
+      sample:section('A dab of black grease, thin as ink, stains your finger. Something sweeter clings to the wax. You could ask Gus to sort the smells out.',[
+        back('first','Look back at the ledger.'),leave,
+      ]),
+      open:section('The ledger fits in your coat with room for the wet rope. Under the lid an oil-dark thumbprint has two shallow ridges where the person caught their skin on a splinter. Gus can still get a scent from the wood.',[
+        choice('sample','Look at the grease again.','sample'),leave,
+      ]),
+    },
+  },
+  plate: {
+    entry:() => flags.magsFreed ? 'wedged' : 'first',
+    nodes:{
+      first:section('A brass treadle disappears into the sill. Iron under the boards gives a little when you try it with your boot. The threshold is too far away to cross while you hold it down.',[
+        choice('try','Press the plate and watch the door.','try'),leave,
+      ]),
+      try:section('The door lifts while your weight is on the plate, then drops. A patient dog could keep the plate down while you cross. Tom Bell knows how this old mechanism works.',[
+        choice('ready','Step back to give Flynn room.',null,{close:true}),back('first'),
+      ]),
+      wedged:section('Mags has wedged the runner with a spare oar. The plate has gone slack, and there’s a neat print of Flynn’s paw in the damp metal.',[
+        choice('leave-mark','Leave the pawprint where it is.',null,{close:true}),leave,
+      ]),
+    },
+  },
+  door: {
+    entry:() => plateReleased() ? 'lifted' : 'down',
+    nodes:{
+      down:section('The boathouse door is made of planks from an old launch. From the other side comes one dry cough. At the left jamb, a piece of chain leads beneath the brass plate.',[
+        choice('call','Call through the planks.','call'),leave,
+      ]),
+      call:section('“Door’s bottom-heavy,” someone calls. “If you’re going to lift it, keep it up.”\n\nThat voice can only be Mags.',[
+        back('down'),leave,
+      ]),
+      lifted:section('There’s room to walk under the raised door. The lantern in the back is almost out.',[
+        choice('enter','Step through the doorway.',null,{close:true}),leave,
+      ]),
+    },
+  },
+  iona: {
+    entry:() => flags.bellVerdict ? 'done' : flags.clapper ? 'return' : flags.bellStarted ? 'started' : 'intro',
+    nodes:{
+      intro:section('St. Brine’s rang twice at dusk. Once for the boats we could see, once for the boats we couldn’t. The first bell tonight was me banging a copper pot. It’s a fair sound if you’re in the kitchen.',[
+        choice('accept','What happened to the bell?','started',{run:() => setFlag('bellStarted')}),
+        choice('custom','Who started that custom?','custom'),leave,
+      ]),
+      custom:section('A woman whose son missed the tide. She used to stand right here and ring it till he came in. The wardens told her it wasn’t an official signal. The boats never much cared what was official.',[
+        choice('accept','Maybe we can get it ringing again.','started',{run:() => setFlag('bellStarted')}),
+        back('intro'),leave,
+      ]),
+      started:section('The clapper cracked its pin when I tried to ring it. Bounced off a gargoyle and caught in the gutter above the front steps. I moved the ladder round, then remembered what my doctor said about Tuesdays and falling off things.\n\nYour quick one has been studying that roof since you got here.',[
+        choice('hint','Winnie could get up there.','hint'),choice('custom','Tell me about the two bells.','custom'),leave,
+      ]),
+      hint:section('See the little glint in the gutter? Aim there and send Winnie to fetch it. Or point at the ladder to send her up that way. A little slate might come away with it. The roof’s older than I am and twice as stubborn.',[
+        back('started'),leave,
+      ]),
+      return:section('She’s put it right in my hands! The clapper was my mother’s. Look, she filed one side flat so she could find the right end in the dark. I brought a spare pin down with me. We could ring it now, or leave it quiet till first light.',[
+        choice('ring','Ring it for the boats we can’t see.','done',{run:() => ringBell('ring')}),
+        choice('dawn','Let the town wake up to it at dawn.','done',{run:() => ringBell('dawn')}),
+        leave,
+      ]),
+      done:section(() => flags.bellVerdict === 'ring'
+        ? 'The first note went straight out over the water. The second came back off the houses. That’s the one my mother always waited for.'
+        : 'The pin’s in. First light, then. I’ll have the door open. If Winnie’s awake she can do the honours. The rope comes down almost to her nose.',[
+        choice('custom','Tell me about the custom again.','custom'),leave,
+      ]),
+    },
+  },
+  clapper: {
+    entry:() => 'first',nodes:{
+      first:section('A brass clapper hangs half out of the gutter. The slates beneath it have a trail of little ledges. Winnie looks from the roof to you and back again.',[
+        choice('fetch','Step clear of the gutter.',null,{close:true}),leave,
+      ]),
+    },
+  },
+  ladder: {
+    entry:() => 'first',nodes:{
+      first:section('The ladder stops short of the gutter. A strip of lead flashing bridges the gap to the clapper. It would crumple under you. Winnie could make the jump.',[
+        choice('climb','Step clear of the ladder.',null,{close:true}),leave,
+      ]),
+    },
+  },
+  edie: {
+    entry:() => flags.muffinVerdict ? 'done' : flags.sawRaccoons ? 'answer' : flags.muffinStarted ? 'started' : 'intro',
+    nodes:{
+      intro:section('If Mags sent you for seed cake, there’s a bag on the step with her name on it. If my muffins sent you, ask them why they keep going out without me. Six gone since Tuesday. I’m starting to take it personally.',[
+        choice('accept','I can help find your muffin thief.','started',{run:() => setFlag('muffinStarted')}),
+        choice('mags','When did you last see Mags?','mags'),leave,
+      ]),
+      mags:section('She took one cake for herself and one for “the idiot who brings the oil.” She had me wrap his in the good paper. If you see either of them, there’s food here and I can put another place at the table.',[
+        back('intro','What about the missing muffins?'),leave,
+      ]),
+      started:section('The flour sacks are outside under the awning. I set the tray there to cool. There are prints all over the sacks: five skinny toes and no flour at all on the tray. Gus, you’re looking at me like I’ve just explained the invention of breakfast.',[
+        choice('hint','Gus can pick up the trail from there.','hint'),choice('mags','Did Mags buy anything unusual?','mags'),leave,
+      ]),
+      hint:section('Point your dog at the sacks. If he solves this, he gets the first bite of the next batch. Oats. I’ll bake his plain.',[
+        back('started'),leave,
+      ]),
+      answer:section('Three raccoons and only six muffins gone? They’ve shown more restraint than my sister. Well. I can put out a dish of scraps at the far end of the yard or put a proper latch on the cooling box and let them go on hunting. What did you see back there?',[
+        choice('feed','Leave scraps away from the bakery. The kits look hungry.','done',{run:() => finishMuffins('feed')}),
+        choice('latch','Latch the box. They’re already getting too comfortable here.','done',{run:() => finishMuffins('latch')}),
+        choice('mags','Before we decide, tell me about Mags.','mags'),leave,
+      ]),
+      done:section(() => flags.muffinVerdict === 'feed'
+        ? 'I found a blue dish with a crack in it. They can have that at the edge of the yard. And this is a plain little oat cake for your detective. Blimey, he’s debriefed it already.'
+        : 'The latch goes on in the morning. I’ve put the tray inside tonight. Here’s a plain oat cake for your detective. Don’t let him know how good he is at this or I’ll have him sniffing up invoices.',[
+        choice('mags','Ask about Mags.', 'mags'),leave,
+      ]),
+    },
+  },
+  flour: {entry:() => 'first',nodes:{
+    first:section('Five little fingers have made perfectly clean holes in the flour. The prints go over the sack, down the wall and nowhere your eyes can follow. Gus’s nose is twitching.',[
+      choice('sniff','Leave the prints for Gus.',null,{close:true}),leave,
+    ]),
+  }},
+  raccoons: {entry:() => 'first',nodes:{
+    first:section('A raccoon holds a muffin in both hands. One kit is fighting a paper case bigger than its head. The other watches Gus with the grave attention of a cook waiting for an honest review.',[
+      choice('observe','Watch quietly, then tell Edie what you saw.',null,{close:true,run:() => {setFlag('sawRaccoons');notice('Muffin Thief updated · Tell Edie about the raccoon family.');}}),
+      leave,
+    ]),
+  }},
+  ferry: {entry:() => 'first',nodes:{
+    first:section('A board above the landing says the mail launch will take two bags, four people and one bicycle. Someone has crossed out “one” and written “depends on the bicycle.” The tide slaps the empty steps.',[
+      choice('listen','Listen for the launch.',null,{close:true}),leave,
+    ]),
+  }},
+};
+
+function decide(verdict) {
+  setFlag('verdict',verdict);
+  if (verdict === 'escape') bond('Flynn');
+  else bond('Winnie');
+  notice(verdict === 'escape' ? 'Rowan slips away with the tide · Return to Salt Point.' : 'Rowan will give his name to Nora · Return to Salt Point.');
+}
+let audioContext;
+function harborNotes(notes) {
+  try {
+    audioContext ||= new AudioContext();
+    audioContext.resume().catch(() => {});
+    for (const [offset,hz,volume,length] of notes) {
+      const oscillator = audioContext.createOscillator(), envelope = audioContext.createGain();
+      const t = audioContext.currentTime + offset;
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(hz,t);
+      envelope.gain.setValueAtTime(.001,t);
+      envelope.gain.exponentialRampToValueAtTime(volume,t+.04);
+      envelope.gain.exponentialRampToValueAtTime(.001,t+length);
+      oscillator.connect(envelope);
+      envelope.connect(audioContext.destination);
+      oscillator.start(t);
+      oscillator.stop(t+length);
+    }
+  } catch {
+    // The visible bell and lighthouse still respond if audio is unavailable.
+  }
+}
+function ringBell(verdict) {
+  setFlag('bellVerdict',verdict);
+  bond('Winnie');
+  if (verdict === 'ring') harborNotes([[0,287,.09,2.1],[0,576,.042,1.6],[1.14,287,.075,2.9],[1.14,576,.038,2.07]]);
+  notice('Bell of St. Brine completed');
+}
+function finishMuffins(verdict) {
+  setFlag('muffinVerdict',verdict);
+  bond('Gus');
+  notice('Muffin Thief completed');
+}
+function lightBeacon() {
+  setFlag('lit');
+  harborNotes([[.12,131,.045,2.1],[.47,196,.039,2.5],[.88,294,.046,3.1]]);
+  notice('The Light Went Out completed · The bay can see again.');
+  setMode('walk');
+  endingDelay = DEBUG ? .85 : 3.3;
+  recapture();
+}
+function showEnding() {
+  $('endingTitle').textContent = flags.verdict === 'report' ? 'A light on the record' : 'A light to steer by';
+  const story = [
+    flags.verdict === 'report'
+      ? 'At dawn the patrol found the false-bottomed casks, right where Rowan said they’d be. He signed his statement and went home to tell his mother. Nora left a chair by the stove in case he needed somewhere to come back to.'
+      : 'The ledger put the patrol on the casks at dawn. By then Rowan was hauling mail bags off a launch up the coast. Nora entered the names she could prove. Weeks later a little parcel of mended nets came back with no return address.',
+    'Mags kept the first watch with you. When the last boat got home, she boiled the kettle and let the dogs have the good end of the bench.',
+    flags.bellVerdict === 'ring' ? 'St. Brine’s rang twice into the fog, and a boat answered.' :
+      flags.bellVerdict === 'dawn' ? 'Iona saved the first toll for dawn and let Winnie pull the rope.' : 'St. Brine’s is still quiet. Iona keeps a spare pin by the door.',
+    flags.muffinVerdict === 'feed' ? 'Edie’s blue dish turns up empty every morning.' :
+      flags.muffinVerdict === 'latch' ? 'Edie’s new latch held. The raccoons moved on to the mussel beds.' : 'At the bakery, the cooling tray is still one muffin short.',
+  ];
+  $('endingStory').replaceChildren(...story.map(line => {
+    const p = document.createElement('p');
+    p.textContent = line;
+    return p;
+  }));
+  $('endingDogs').replaceChildren(...DOG_NAMES.map(name => {
+    const entry = document.createElement('div');
+    const label = document.createElement('strong');
+    label.textContent = name + ' ';
+    entry.append(label, heartMeter(name));
+    return entry;
+  }));
+  setMode('ending');
+}
+function mainQuest() {
+  if (flags.lit) return ['The lamp is turning again.','Epilogue available at the inspection box or from Nora.',null];
+  if (flags.verdict && flags.key) return ['Return to the lighthouse and turn Mags’s key.','Look for the inspection box beside the Salt Point door.','shutter'];
+  if (flags.magsFreed && !flags.key) return ['Get the keeper’s key from Mags.','She can explain how to reset the shutter.','mags'];
+  if (flags.magsFreed) return ['Decide what to do about Rowan.','Hear his account on the west quay before going back to Salt Point.','rowan'];
+  if (flags.rowanHelp && flags.tomHelp) {
+    if (plateReleased()) return ['Go inside and speak to Mags.','Cross the threshold while Flynn holds the plate.','mags'];
+    return ['Have Flynn hold the boathouse plate.','Aim at the brass plate left of the big door and press 1.','plate'];
+  }
+  if (flags.ledger && !flags.tomHelp) return ['Ask Tom Bell about the boathouse.','He is on Salt Point Road between the cottages. Try asking Flynn to comfort him.','tom'];
+  if (flags.ledger) return ['Question Rowan about the ledger.','He is on the west quay. Gus can check the crate’s scent, or Winnie can keep Rowan from slipping away.','rowan'];
+  if (flags.mainScent) return ['Follow Gus’s glowing trail to its end.','The particles lead downhill and west to a crate on the quay.','crate'];
+  if (flags.shutter) return ['Ask Gus to track the scent on the rope.','Aim at the lighthouse inspection box and press 3.','shutter'];
+  if (flags.started) return ['Check the lighthouse inspection box.','Follow Salt Point Road north. The box is to the right of the tower door.','shutter'];
+  return ['Speak to the harbour warden on the quay.','Nora Vale is standing under the lamps ahead of you.','nora'];
+}
+function bellQuest() {
+  if (flags.bellVerdict) return [flags.bellVerdict === 'ring' ? 'The bell rang twice into the fog.' : 'Iona will ring the restored bell at dawn.','',null];
+  if (flags.clapper) return ['Bring the clapper back to Iona.','She is by the chapel entrance.','iona'];
+  if (flags.bellStarted) return ['Send Winnie for the clapper.','Aim high at the glowing clapper, or try the ladder at the right of the chapel.','clapper'];
+  return ['Ask Iona Reed why St. Brine’s is quiet.','The chapel is east of Salt Point Road.','iona'];
+}
+function muffinQuest() {
+  if (flags.muffinVerdict) return [flags.muffinVerdict === 'feed' ? 'Edie put scraps out for the raccoons.' : 'Edie agreed to latch the cooling box.','',null];
+  if (flags.sawRaccoons) return ['Tell Edie who took her muffins.','Return to Marlow’s Bakery.','edie'];
+  if (flags.muffinScent) return ['Follow the golden trail and see who’s there.','The trail leads around the west side of the bakery.','raccoons'];
+  if (flags.muffinStarted) return ['Have Gus sniff the flour sacks.','They are under the bakery awning, to the left of Edie.','flour'];
+  return ['Talk to Edie Marlow at the bakery.','Look for the striped awning west of the main road.','edie'];
+}
+function heartMeter(name) {
+  const span = document.createElement('span');
+  span.className = 'hearts';
+  const count = state.hearts[name];
+  span.textContent = '♥'.repeat(count) + '♡'.repeat(5-count);
+  span.setAttribute('aria-label',count + ' of 5 hearts');
+  return span;
+}
+let objectiveId;
+let sideIds = [];
+function updateStatus() {
+  const [goal,,id] = mainQuest();
+  objectiveId = id;
+  sideIds = [bellQuest()[2],muffinQuest()[2]].filter(Boolean);
+  $('questTag').textContent = flags.lit ? 'Main quest complete' : 'Current objective';
+  $('questTitle').textContent = 'The Light Went Out';
+  $('objective').textContent = goal;
+  $('party').replaceChildren(...DOG_NAMES.map((name,i) => {
+    const card = document.createElement('div');
+    card.className = 'dogCard';
+    const title = document.createElement('div');
+    const key = document.createElement('kbd');
+    key.textContent = i+1;
+    title.append(key,name);
+    card.append(title,heartMeter(name));
+    return card;
+  }));
+  if (mode === 'journal') renderJournal();
+}
+function renderJournal() {
+  const list = [
+    ['Main quest','The Light Went Out',mainQuest(),flags.lit],
+    ['Side quest','Bell of St. Brine',bellQuest(),flags.bellVerdict],
+    ['Side quest','Muffin Thief',muffinQuest(),flags.muffinVerdict],
+  ];
+  $('log').replaceChildren(...list.map(([type,title,[goal,hint],done]) => {
+    const el = document.createElement('article');
+    el.className = 'entry' + (done ? ' done' : '');
+    const tag = document.createElement('div');
+    const heading = document.createElement('h3');
+    const p = document.createElement('p');
+    const detail = document.createElement('small');
+    tag.className = 'eyebrow';
+    tag.textContent = done ? 'Completed' : type;
+    heading.textContent = title;
+    p.textContent = goal;
+    detail.textContent = hint;
+    el.append(tag,heading,p,detail);
+    return el;
+  }));
+}
+
+function drawPortrait(id) {
+  const canvas = $('portrait'), ctx = canvas.getContext('2d');
+  const p = cast[id];
+  const color = code => '#' + code.toString(16).padStart(6,'0');
+  const fill = (code,x,y,rx,ry,rot = 0) => {
+    ctx.fillStyle = typeof code === 'string' ? code : color(code);
+    ctx.beginPath();
+    ctx.ellipse(x,y,rx,ry,rot,0,Math.PI*2);
+    ctx.fill();
+  };
+  const poly = (code,points) => {
+    ctx.fillStyle = typeof code === 'string' ? code : color(code);
+    ctx.beginPath();
+    for(const [i,[x,y]] of points.entries()) i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+    ctx.closePath();
+    ctx.fill();
+  };
+  const backdrop = ctx.createLinearGradient(0,0,220,240);
+  backdrop.addColorStop(0,'#314c5b');
+  backdrop.addColorStop(.68,'#243b47');
+  backdrop.addColorStop(1,'#714f51');
+  ctx.fillStyle = backdrop;
+  ctx.fillRect(0,0,220,240);
+  fill('#f2c49834',122,103,77,77);
+  ctx.strokeStyle = '#e6bf7a4d';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(122,103,77,0,Math.PI*2);
+  ctx.stroke();
+  if (!p) {
+    fill('#efd1a459',109,112,38,38);
+    poly('#f4c68c',[[110,58],[122,100],[164,112],[122,124],[110,166],[98,124],[56,112],[98,100]]);
+    fill('#fff3d6',110,112,5,5);
+    return;
+  }
+  poly('#192733',[[11,240],[25,197],[54,177],[88,162],[128,162],[181,178],[203,205],[218,240]]);
+  poly(p.coat,[[20,240],[35,200],[61,183],[94,167],[127,167],[176,183],[196,207],[207,240]]);
+  poly('#ffffff21',[[72,182],[94,167],[124,170],[148,182],[125,239],[108,240]]);
+  poly(p.collar,[[80,166],[103,157],[135,160],[144,183],[118,194],[89,185]]);
+  fill('#252b34',114,104,53,65,.07);
+  fill(p.hair,115,99,50,60,.07);
+  if (p.hat === 'hood') fill(p.cap,114,105,54,65,.04);
+  poly(p.skin,[[82,83],[116,70],[144,78],[150,110],[151,134],[135,153],[113,160],[95,150],[81,132],[75,104]]);
+  fill(p.skin,77,117,11,15,-.29);
+  poly('#86455634',[[80,113],[87,138],[112,159],[133,151],[120,160],[104,159],[86,145],[76,129]]);
+  poly('#ffe8c54d',[[105,81],[129,79],[143,91],[144,109],[129,104],[110,103],[91,110],[94,92]]);
+  if (p.hat === 'cap') {
+    poly(p.cap,[[61,90],[61,74],[76,55],[107,43],[133,45],[153,59],[161,82],[146,90],[112,83],[89,87]]);
+    poly('#26323b',[[108,82],[151,76],[178,88],[163,95],[125,91],[91,92]]);
+    poly(p.collar,[[76,73],[100,60],[128,57],[145,66],[125,65],[104,71],[82,82]]);
+  } else if (p.hat === 'knit') {
+    fill(p.collar,112,47,15,14);
+    poly(p.cap,[[63,88],[68,64],[87,49],[130,47],[150,63],[155,84],[132,91],[95,86]]);
+    poly('#f7dcc93a',[[65,79],[90,77],[128,80],[154,76],[157,88],[133,92],[96,88],[62,90]]);
+  } else {
+    poly(p.cap,[[63,113],[67,72],[86,51],[121,47],[148,65],[158,92],[141,77],[114,74],[92,86],[77,105]]);
+    poly(p.cap,[[67,87],[67,117],[79,141],[64,153],[59,122]]);
+    if (p.hat === 'kerchief') poly(p.cap,[[63,92],[60,115],[40,132],[46,102]]);
+  }
+  poly(p.hair,[[90,103],[99,99],[108,101],[108,105],[98,104],[90,107]]);
+  poly(p.hair,[[124,100],[134,96],[142,100],[142,103],[132,101],[124,104]]);
+  fill('#282734',103,111,2.7,4.1);
+  fill('#282734',134,109,2.65,4.05);
+  fill('#fff4dd',104,110,1,1.25);
+  fill('#fff4dd',135,108,1,1.25);
+  poly('#97565a78',[[118,107],[115,126],[128,123]]);
+  if (id === 'tom') {
+    fill(p.hair,113,132,10,5,.21);
+    fill(p.hair,130,131,9,4,-.31);
+  }
+  ctx.strokeStyle = '#75454b';
+  ctx.lineWidth = 1.85;
+  ctx.beginPath();
+  ctx.moveTo(113,139);
+  ctx.quadraticCurveTo(123,142,134,136);
+  ctx.stroke();
+}
+
+let conversation = null;
+let dialogueOptions = [];
+function startDialogue(t) {
+  conversation = { id:t.open, node:dialogues[t.open].entry() };
+  drawPortrait(conversation.id);
+  const person = cast[conversation.id];
+  $('speaker').textContent = person?.name || t.name;
+  $('speakerRole').textContent = person?.role || 'Field notes';
+  $('portrait').setAttribute('aria-label',person ? 'Portrait of ' + person.name : 'Compass rose');
+  if (person) {
+    const to = person.g.position.clone().sub(player);
+    yaw = Math.atan2(-to.x,-to.z);
+    pitch = clamp(Math.atan2(t.at.y+.04-camera.position.y,Math.hypot(to.x,to.z)), -.28,.29);
+  }
+  setMode('dialogue');
+  renderDialogue();
+}
+function renderDialogue() {
+  const { id,node } = conversation;
+  const data = dialogues[id].nodes[node];
+  $('dialogueLine').textContent = typeof data.line === 'function' ? data.line() : data.line;
+  dialogueOptions = data.options.filter(option => !option.when || option.when());
+  $('choices').replaceChildren(...dialogueOptions.map((option,index) => {
+    const button = document.createElement('button');
+    button.className = 'choice' + (option.style ? ' ' + option.style : '');
+    button.dataset.choice = option.id;
+    const key = document.createElement('kbd');
+    key.textContent = index+1;
+    button.append(key,option.text);
+    button.addEventListener('click',() => selectChoice(index));
+    return button;
+  }));
+}
+function selectChoice(index) {
+  const option = dialogueOptions[index];
+  if (mode !== 'dialogue' || !option) return;
+  option.run?.();
+  if (mode !== 'dialogue') return;
+  if (option.close) {
+    setMode('walk');
+    recapture();
+    return;
+  }
+  if (option.to) {
+    conversation.node = typeof option.to === 'function' ? option.to() : option.to;
+    renderDialogue();
+  }
+}
+
+const dogs = {};
+const player = v3(state.position[0],0,state.position[1]);
+if (!walkable(player.x,player.z,.28) && !(state.flynnHolding && Math.abs(player.x-shedX) < 2 && player.z < doorZ)) {
+  player.set(START[0],0,START[1]);
+  yaw = .36;
+  pitch = .015;
+}
+let moveYaw = yaw;
+async function loadDog(name,index) {
+  const path = '../../models/' + name + '/Cartoon/anime/' + name + 'Anime.glb';
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(name + ' model returned HTTP ' + response.status);
+  const gltf = await new GLTFLoader().parseAsync(await response.arrayBuffer(),'');
+  const model = gltf.scene;
+  model.traverse(part => {
+    if (!part.isMesh) return;
+    const src = part.material;
+    const material = src.name === 'Eye shine'
+      ? new THREE.MeshBasicMaterial({ color:0xffffff }) : toon(src.color,{ map:src.map || null });
+    if (['Eye shine','Ink line','Eye','Nose','Haw'].includes(src.name) || src.name.startsWith('Eyelid')) {
+      material.userData.outlineParameters = { visible:false };
+    }
+    material.name = src.name;
+    part.material = material;
+    part.castShadow = true;
+    part.frustumCulled = false;
+  });
+  const root = anchor(player.x,0,player.z);
+  const pose = anchor(0,0,0,root);
+  pose.add(model);
+  groundSprite(root,shadowMap,0,.057,0,1.48*SIZE[name],1.09*SIZE[name]);
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = Object.fromEntries(gltf.animations.map(clip => [clip.name,mixer.clipAction(clip)]));
+  actions.Idle.play().time = index*.26;
+  const dog = {
+    name,root,pose,mixer,actions,current:actions.Idle,job:null,staying:null,heading:1.85,
+    path:[],nextPath:0,walkSpeed:.34*SIZE[name],radius:.27*SIZE[name], speed:[3.65,5.35,4.25][index],
+    slot:[[-1.45,-.26],[1.52,.66],[-2.25,1.7]][index],
+  };
+  const start = formation(dog);
+  if (walkable(start.x,start.z,dog.radius)) root.position.copy(start);
+  if (name === 'Flynn' && state.flynnHolding && !flags.magsFreed) {
+    const t = targets.get('plate');
+    root.position.copy(t.at);
+    dog.staying = 'plate';
+  }
+  root.position.y = ground(root.position.x,root.position.z);
+  return dog;
+}
+function formation(dog) {
+  const [side,front] = dog.slot;
+  return v3(player.x + Math.cos(moveYaw)*side - Math.sin(moveYaw)*front,0,player.z - Math.sin(moveYaw)*side - Math.cos(moveYaw)*front);
+}
+function clearWay(x,z,endX,endZ,radius) {
+  const steps = Math.max(1,Math.ceil(Math.hypot(x-endX,z-endZ)/.34));
+  for (let i=1;i<=steps;i++) {
+    if (!walkable(mix(x,endX,i/steps),mix(z,endZ,i/steps),radius)) return false;
+  }
+  return true;
+}
+const GRID = .72;
+function nearbyGoal(goal,from,radius) {
+  if (walkable(goal.x,goal.z,radius)) return goal;
+  let nearest = from;
+  let distance = Infinity;
+  for (let r=.35;r<2.2;r+=.35) {
+    for (let i=0;i<12;i++) {
+      const a = i*Math.PI/6;
+      const x = goal.x + r*Math.cos(a), z = goal.z + r*Math.sin(a);
+      const rank = r*2 + Math.hypot(x-from.x,z-from.z)*.14;
+      if (rank < distance && walkable(x,z,radius)) {
+        nearest = v3(x,0,z);
+        distance = rank;
+      }
+    }
+  }
+  return nearest;
+}
+const steps = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]];
+function route(from,dest,radius) {
+  const goal = nearbyGoal(dest,from,radius);
+  if (clearWay(from.x,from.z,goal.x,goal.z,radius)) return [goal];
+  const sx = Math.round(from.x/GRID), sz = Math.round(from.z/GRID);
+  const key = (x,z) => x + ',' + z;
+  const heuristic = (x,z) => Math.hypot(x*GRID-goal.x,z*GRID-goal.z)/GRID;
+  const first = { x:sx,z:sz,g:0,score:heuristic(sx,sz),parent:null };
+  const frontier = [first];
+  const costs = new Map([[key(sx,sz),0]]);
+  for (let i=0;frontier.length && i<2300;i++) {
+    frontier.sort((a,b) => b.score-a.score);
+    const current = frontier.pop();
+    const wx = current.x*GRID, wz = current.z*GRID;
+    if (heuristic(current.x,current.z)<1.45 && clearWay(wx,wz,goal.x,goal.z,radius)) {
+      const points = [goal];
+      for (let node=current;node.parent;node=node.parent) points.unshift(v3(node.x*GRID,0,node.z*GRID));
+      let fromX = from.x, fromZ = from.z;
+      const simplified = [];
+      for (let j=0;j<points.length;j++) {
+        let next = j;
+        while (next+1<points.length && clearWay(fromX,fromZ,points[next+1].x,points[next+1].z,radius)) next++;
+        simplified.push(points[next]);
+        fromX = points[next].x;
+        fromZ = points[next].z;
+        j = next;
+      }
+      return simplified;
+    }
+    for (const [dx,dz] of steps) {
+      const x=current.x+dx, z=current.z+dz;
+      const g=current.g+(dx&&dz ? Math.SQRT2 : 1);
+      const id = key(x,z);
+      if (costs.has(id) && costs.get(id)<=g) continue;
+      if (!clearWay(current.parent ? wx : from.x,current.parent ? wz : from.z,x*GRID,z*GRID,radius)) continue;
+      costs.set(id,g);
+      frontier.push({ x,z,g,score:g+heuristic(x,z)*1.08,parent:current });
+    }
+  }
+  return [goal];
+}
+
+const commands = {
+  shutter:{ Gus:'Track' },
+  crate:{ Gus:'Sniff' },
+  tom:{ Flynn:'Comfort' },
+  plate:{ Flynn:'Stay' },
+  clapper:{ Winnie:'Fetch' },
+  ladder:{ Winnie:'Climb' },
+  rowan:{ Winnie:'Guard' },
+  flour:{ Gus:'Track' },
+};
+function commandLabel(name,t) {
+  if (t?.id === 'plate' && name === 'Flynn' && dogs.Flynn?.staying) return 'Recall';
+  return commands[t?.id]?.[name] || (t && cast[t.id] && name === 'Flynn' ? 'Comfort' : null);
+}
+function releaseFlynn() {
+  if (dogs.Flynn) dogs.Flynn.staying = null;
+  state.flynnHolding = false;
+  updateStatus();
+  save();
+}
+function sendDog(name,t) {
+  const dog = dogs[name];
+  if (!dog) return;
+  const action = commandLabel(name,t);
+  if (!action) { notice('Aim at a person or clue to see what ' + name + ' can do.'); return; }
+  if (dog.job) { notice(name + ' is already at work.'); return; }
+  if (action === 'Recall') {
+    if (player.z < doorZ && Math.abs(player.x-shedX)<1.4 && !flags.magsFreed) {
+      notice('Flynn keeps his paws on the plate until you step outside.');
+      return;
+    }
+    releaseFlynn();
+    notice('Flynn is back with you.');
+    return;
+  }
+  const unmet = {
+    shutter:!flags.shutter ? 'Inspect the box with E first. Gus needs something to smell.' : null,
+    plate:flags.magsFreed ? 'Mags has wedged the door open.' :
+      !flags.tomHelp || !flags.rowanHelp ? 'Ask Tom how the plate works and Rowan what happened first.' : null,
+  };
+  if (unmet[t.id]) { notice(unmet[t.id]); return; }
+  if (name === 'Flynn' && dog.staying) { notice('Flynn is holding the boathouse plate.'); return; }
+  const done = { shutter:flags.mainScent,crate:flags.crateScent,tom:flags.comfortTom,rowan:flags.guarded,flour:flags.muffinScent };
+  if (done[t.id] && commands[t.id]?.[name]) { notice(name + ' has already checked here.'); return; }
+  let dest = v3(t.at.x,0,t.at.z);
+  if (t.id === 'clapper' || t.id === 'ladder') dest = v3(20.77,0,-8.58);
+  if (t.id === 'shutter') dest.z += .72;
+  if (t.id === 'crate' || t.id === 'flour') dest.z += .64;
+  if (cast[t.id]) {
+    const src = player.clone().sub(t.at);
+    src.y = 0;
+    src.normalize();
+    dest.addScaledVector(src,action === 'Guard' ? .83 : .65);
+  }
+  dog.job = { action,t,dest,stage:'approach',time:0 };
+  dog.nextPath = 0;
+  dog.path = [];
+  notice(name + ' · ' + action);
+}
+function finishDog(dog,job) {
+  const { action,t } = job;
+  dog.job = null;
+  dog.path = [];
+  dog.nextPath = 0;
+  if (action === 'Stay') {
+    dog.staying = 'plate';
+    state.flynnHolding = true;
+    updateStatus();
+    save();
+    notice('Flynn holds the plate · Walk through the raised door.');
+  } else if (action === 'Climb' || action === 'Fetch') {
+    setFlag('clapper');
+    bond('Winnie');
+    notice('Winnie recovered the clapper · Return to Iona.');
+  } else if (action === 'Guard') {
+    setFlag('guarded');
+    bond('Winnie');
+    notice('Winnie has Rowan’s attention · Speak to him.');
+  } else if (action === 'Comfort' && t.id === 'tom') {
+    setFlag('comfortTom');
+    bond('Flynn');
+    notice('Tom has softened · A new dialogue option is available.');
+  } else if (action === 'Comfort') {
+    const key = 'comfort-' + t.id;
+    if (!flags[key]) {setFlag(key);bond('Flynn');}
+    notice('Flynn leans in, and ' + cast[t.id].name.split(' ')[0] + ' makes room.');
+  } else if (t.id === 'shutter') {
+    setFlag('mainScent');
+    bond('Gus');
+    dog.job = { action:'Lead',stage:'lead',dest:v3(mainTrail[2][0],0,mainTrail[2][1]) };
+    notice('Gus found a scent · Follow the green lights downhill.');
+  } else if (t.id === 'flour') {
+    setFlag('muffinScent');
+    bond('Gus');
+    dog.job = { action:'Lead',stage:'lead',dest:v3(muffinTrail[2][0],0,muffinTrail[2][1]) };
+    notice('Gus found a second scent · Follow the golden lights.');
+  } else {
+    setFlag('crateScent');
+    bond('Gus');
+    notice('Gus found diesel and fish oil · Ask Rowan about the crate.');
+  }
+}
+const fetchWay = [
+  v3(20.77,0,-8.58),v3(20.79,1.95,-8.72),v3(20.39,3.83,-8.93),v3(18.82,4.15,-8.82),
+  v3(19.92,3.88,-8.46),v3(20.55,1.44,-8.1),v3(20.77,0,-8.58),
+];
+const fetchCurve = new THREE.CatmullRomCurve3(fetchWay);
+function handleJob(dog,dt) {
+  const job = dog.job;
+  if (!job) return false;
+  if (job.stage === 'lead') {
+    if (Math.hypot(dog.root.position.x-job.dest.x,dog.root.position.z-job.dest.z) < .24) {
+      dog.job = null;
+      dog.nextPath = 0;
+    }
+    return false;
+  }
+  if (job.stage === 'approach') {
+    const pos = dog.root.position;
+    if (Math.hypot(pos.x-job.dest.x,pos.z-job.dest.z) > .25) return false;
+    job.stage = 'perform';
+    job.time = 0;
+  }
+  job.time += dt;
+  const climbing = job.action === 'Climb' || job.action === 'Fetch';
+  const duration = climbing ? 3.2 : job.action === 'Stay' ? .66 : 1.62;
+  const t = clamp(job.time/duration,0,1);
+  const wave = Math.sin(t*Math.PI);
+  if (climbing) {
+    const pt = fetchCurve.getPoint(t);
+    const tangent = fetchCurve.getTangent(t);
+    dog.root.position.copy(pt);
+    dog.heading = Math.atan2(-tangent.z,tangent.x);
+    dog.pose.rotation.z = Math.sin(t*19)*.13;
+    dog.pose.scale.y = 1+.14*Math.sin(t*19);
+    clapperModel.visible = t < .48 && !flags.clapper;
+  } else {
+    const targetPos = job.t.at;
+    const dx = targetPos.x-dog.root.position.x, dz = targetPos.z-dog.root.position.z;
+    if (Math.hypot(dx,dz)>.16) dog.heading = Math.atan2(-dz,dx);
+    dog.pose.rotation.z = (job.action === 'Comfort' ? -.11 : job.action === 'Sniff' || job.action === 'Track' ? -.32 : .045)*wave;
+    dog.pose.scale.y = 1 - (job.action === 'Stay' ? .31*t : .13*wave);
+    dog.pose.position.y = job.action === 'Guard' ? Math.abs(Math.sin(t*9))*wave*.17 : 0;
+  }
+  if (t === 1) finishDog(dog,job);
+  return true;
+}
+const dialogueFlanks = { Flynn:-2.09, Winnie:2.41, Gus:-3.36 };
+function dogDestination(dog) {
+  const speaker = mode === 'dialogue' && cast[conversation.id];
+  if (!speaker || conversation.id === 'mags') return formation(dog);
+  const distance = Math.hypot(speaker.g.position.x-player.x,speaker.g.position.z-player.z);
+  const front = clamp(distance+.3,1.9,3.65) + (dog.name === 'Gus' ? .83 : 0);
+  const side = dialogueFlanks[dog.name];
+  const x = player.x+Math.cos(yaw)*side-Math.sin(yaw)*front;
+  const z = player.z-Math.sin(yaw)*side-Math.cos(yaw)*front;
+  return nearbyGoal(v3(x,0,z),dog.root.position,dog.radius);
+}
+function animateDog(dog,dt) {
+  const acting = handleJob(dog,dt);
+  const pos = dog.root.position;
+  let pace = 0;
+  if (!acting && !dog.staying) {
+    dog.pose.rotation.z = mix(dog.pose.rotation.z,0,Math.min(1,dt*12));
+    dog.pose.scale.y = mix(dog.pose.scale.y,1,Math.min(1,dt*12));
+    dog.pose.position.y = mix(dog.pose.position.y,0,Math.min(1,dt*12));
+    const dest = dog.job ? dog.job.dest : dogDestination(dog);
+    if (Math.hypot(dest.x-pos.x,dest.z-pos.z) > (dog.job ? .21 : .41)) {
+      if (clearWay(pos.x,pos.z,dest.x,dest.z,dog.radius)) {
+        dog.path = [dest];
+      } else if (elapsed > dog.nextPath) {
+        dog.path = route(pos,dest,dog.radius);
+        dog.nextPath = elapsed + .43;
+      }
+      const target = dog.path[0];
+      if (target) {
+        const dx=target.x-pos.x, dz=target.z-pos.z, gap=Math.hypot(dx,dz);
+        if (gap>.001) {
+          const increment = Math.min(gap,dog.speed*dt);
+          const px = pos.x, pz = pos.z;
+          moveOnGround(pos,pos.x+dx/gap*increment,pos.z+dz/gap*increment,dog.radius);
+          pace = Math.hypot(pos.x-px,pos.z-pz)/dt;
+          if (pace>.08) dog.heading = Math.atan2(-dz,dx);
+        }
+        if (gap<.19) dog.path.shift();
+      }
+    } else if (mode === 'dialogue' && !dog.job) {
+      if (cast[conversation.id]) dog.heading = Math.atan2(pos.z-player.z,player.x-pos.x);
+    }
+    pos.y = ground(pos.x,pos.z);
+  } else if (dog.staying) {
+    dog.pose.scale.y = .69;
+  }
+  const next = pace>.1 ? dog.actions.Walk : dog.actions.Idle;
+  if (next !== dog.current) {
+    next.reset().play();
+    dog.current.crossFadeTo(next,.17,false);
+    dog.current = next;
+  }
+  if (next === dog.actions.Walk) next.timeScale = clamp(pace/(dog.walkSpeed*5),.78,2.75);
+  dog.mixer.update(dt);
+  const diff = dog.heading-dog.root.rotation.y;
+  dog.root.rotation.y += Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,dt*10);
+}
+
+const input = new Set();
+const direction = v3();
+const projected = v3();
+const aimRay = new THREE.Ray();
+const sphere = new THREE.Sphere();
+const box = new THREE.Box3();
+const hit = v3();
+let focus = null;
+let wheelTarget = null;
+let wheelIndex = -1;
+let wheelVector = [0,0];
+let endingDelay = 0;
+const wheelButtons = DOG_NAMES.map((name,index) => {
+  const button = document.createElement('button');
+  button.className = 'wheel-button';
+  button.addEventListener('click',() => chooseWheel(index));
+  $('wheel').append(button);
+  return button;
+});
+function setMode(next) {
+  mode = next;
+  input.clear();
+  for (const id of ['start','pause','dialogue','journal','wheel','ending']) $(id).hidden = id !== mode;
+  $('hud').hidden = mode === 'start';
+  document.body.classList.toggle('panel-open',mode !== 'walk');
+  if (mode !== 'walk' && mode !== 'wheel' && document.pointerLockElement === renderer.domElement) {
+    document.exitPointerLock();
+  }
+  if (mode === 'journal') renderJournal();
+}
+function recapture() {
+  if (DEBUG && debugSteering) return;
+  if (document.pointerLockElement === renderer.domElement) return;
+  const fallback = () => { $('lookHint').textContent = 'Drag to look'; };
+  try {
+    renderer.domElement.focus({ preventScroll:true });
+    const lock = renderer.domElement.requestPointerLock();
+    if (lock) lock.catch(fallback);
+  } catch {
+    fallback();
+  }
+}
+$('startButton').addEventListener('click',() => { setMode('walk');recapture(); });
+$('resume').addEventListener('click',() => { setMode('walk');recapture(); });
+$('closeJournal').addEventListener('click',() => { setMode('walk');recapture(); });
+$('stay').addEventListener('click',() => { setMode('walk');recapture(); });
+renderer.domElement.addEventListener('click',() => { if (mode === 'walk') recapture(); });
+document.addEventListener('pointerlockerror',() => { $('lookHint').textContent = 'Drag to look'; });
+document.addEventListener('pointerlockchange',() => {
+  if (document.pointerLockElement === renderer.domElement) $('lookHint').textContent = 'Mouse to look';
+  if (!document.pointerLockElement && mode === 'walk') {
+    input.clear();
+    if (!endingDelay) setMode('pause');
+  }
+});
+addEventListener('blur',() => {
+  input.clear();
+  if (mode === 'wheel') setMode('walk');
+});
+addEventListener('resize',() => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+function chooseWheel(index) {
+  if (mode !== 'wheel') return;
+  const t = wheelTarget;
+  setMode('walk');
+  if (index >= 0) sendDog(DOG_NAMES[index],t);
+  recapture();
+}
+function decorateWheel(index) {
+  wheelIndex = index;
+  wheelButtons.forEach((button,i) => button.classList.toggle('chosen',i === index));
+}
+function openWheel() {
+  wheelTarget = getFocus();
+  wheelVector = [0,0];
+  decorateWheel(-1);
+  const targetName = document.createTextNode(wheelTarget?.name || 'Choose a target');
+  const hint = document.createElement('small');
+  hint.textContent = document.pointerLockElement ? 'Point, then release Q' : 'Choose with 1, 2 or 3';
+  $('wheelCenter').replaceChildren(targetName,hint);
+  wheelButtons.forEach((button,i) => {
+    const name = DOG_NAMES[i];
+    const action = document.createElement('strong');
+    action.textContent = commandLabel(name,wheelTarget) || '—';
+    button.replaceChildren(name + '  ·  ' + (i+1),action);
+    button.disabled = action.textContent === '—';
+  });
+  setMode('wheel');
+}
+document.addEventListener('mousemove',e => {
+  if (mode === 'wheel' && document.pointerLockElement === renderer.domElement) {
+    wheelVector[0] = clamp(wheelVector[0]+e.movementX,-125,125);
+    wheelVector[1] = clamp(wheelVector[1]+e.movementY,-125,125);
+    const [x,y] = wheelVector;
+    const angle = Math.atan2(y,x);
+    const i = Math.hypot(x,y)<15 ? -1 : angle<-.49 ? 0 : x>=0 ? 1 : 2;
+    decorateWheel(i>=0 && !wheelButtons[i].disabled ? i : -1);
+  } else if (mode === 'walk' && (document.pointerLockElement === renderer.domElement || e.buttons === 1)) {
+    yaw -= e.movementX*.00245;
+    pitch = clamp(pitch-e.movementY*.00225,-1.35,1.35);
+  }
+});
+addEventListener('keydown',e => {
+  const key = e.key.toLowerCase();
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) e.preventDefault();
+  if (mode === 'dialogue') {
+    if (key >= '1' && key <= '4' && !e.repeat) selectChoice(Number(key)-1);
+    if (key === 'escape') {setMode('walk');recapture();}
+    return;
+  }
+  if (mode === 'journal') {
+    if ((key === 'j' || key === 'escape') && !e.repeat) {setMode('walk');recapture();}
+    return;
+  }
+  if (mode === 'ending') return;
+  if (mode === 'wheel') {
+    if (key >= '1' && key <= '3' && !e.repeat && !wheelButtons[Number(key)-1].disabled) chooseWheel(Number(key)-1);
+    if (key === 'escape') chooseWheel(-1);
+    return;
+  }
+  if (mode === 'pause') {
+    if (key === 'j' && !e.repeat) setMode('journal');
+    return;
+  }
+  if (mode !== 'walk') return;
+  input.add(key);
+  if (e.repeat) return;
+  if (key === 'e') interact();
+  else if (key === 'q') openWheel();
+  else if (key === 'j') setMode('journal');
+  else if (key >= '1' && key <= '3') sendDog(DOG_NAMES[Number(key)-1],getFocus());
+  else if (key === 'escape' && !document.pointerLockElement) setMode('pause');
+});
+addEventListener('keyup',e => {
+  const key = e.key.toLowerCase();
+  input.delete(key);
+  if (key === 'q' && mode === 'wheel') chooseWheel(wheelIndex);
+});
+addEventListener('pagehide',() => { if (mode !== 'start') save(); });
+
+function updateCamera() {
+  camera.position.set(player.x,ground(player.x,player.z)+1.64,player.z);
+  camera.rotation.set(pitch,yaw,0,'YXZ');
+  camera.updateMatrixWorld();
+}
+function getFocus() {
+  camera.getWorldDirection(direction);
+  aimRay.set(camera.position,direction);
+  let found = null;
+  let closest = Infinity;
+  for (const t of targets.values()) {
+    if (!t.enabled() || camera.position.distanceTo(t.at)>t.range) continue;
+    sphere.set(t.at,t.radius);
+    if (!aimRay.intersectSphere(sphere,hit)) continue;
+    const distance = camera.position.distanceTo(hit);
+    if (distance < closest && unobstructed(t,distance)) {
+      found = t;
+      closest = distance;
+    }
+  }
+  return found;
+}
+function unobstructed(t,distance) {
+  for (const b of obstacles) {
+    if (!b.enabled() || b.height<1.4) continue;
+    const y = ground(b.x,b.z);
+    box.min.set(b.x-b.width/2,y,b.z-b.depth/2);
+    box.max.set(b.x+b.width/2,y+b.height,b.z+b.depth/2);
+    if (box.containsPoint(t.at)) continue;
+    if (aimRay.intersectBox(box,hit) && camera.position.distanceTo(hit)<distance-.045) return false;
+  }
+  return true;
+}
+function interact() {
+  const t = getFocus();
+  if (t?.open) startDialogue(t);
+  else notice('Aim at someone or something nearby.');
+}
+function updatePrompt() {
+  if (mode !== 'walk') return;
+  const t = getFocus();
+  if (focus === t && !t) return;
+  focus = t;
+  $('dot').classList.toggle('focus',Boolean(t));
+  $('prompt').hidden = !t;
+  if (!t) return;
+  const name = document.createElement('strong');
+  name.textContent = t.name;
+  const parts = [name];
+  const addKey = (key,text) => {
+    const kbd = document.createElement('kbd');
+    kbd.textContent = key;
+    parts.push(' ',kbd,' ' + text);
+  };
+  addKey('E',cast[t.id] ? 'Talk' : 'Inspect');
+  DOG_NAMES.forEach((name,index) => {
+    const action = commandLabel(name,t);
+    if (action) addKey(index+1,action);
+  });
+  const label = parts.map(p => typeof p === 'string' ? p : p.textContent).join('');
+  if ($('prompt').dataset.label !== label) {
+    $('prompt').replaceChildren(...parts);
+    $('prompt').dataset.label = label;
+  }
+}
+function placeName() {
+  if (player.z < -25) return 'Salt Point';
+  if (player.x > 13 && player.z < -4) return 'St. Brine’s';
+  if (player.x < -8 && player.x > -16 && player.z < 3) return 'Marlow’s Lane';
+  if (player.x < -15) return 'West Quay';
+  if (player.x > 15 && player.z > 3) return 'Ferry Landing';
+  return player.z < -3 ? 'Salt Point Road' : 'Saltmarsh Bay';
+}
+function updateLabels() {
+  const main = targets.get(objectiveId);
+  const shownPlace = placeName();
+  if ($('place').textContent !== shownPlace) $('place').textContent = shownPlace;
+  const NAMES = ['N','NE','E','SE','S','SW','W','NW'];
+  const cardinal = NAMES[((Math.round(-yaw/(Math.PI/4))%8)+8)%8];
+  let bearing = cardinal;
+  if (main) {
+    const off = Math.atan2(player.x-main.at.x,player.z-main.at.z)-yaw;
+    const angle = Math.atan2(Math.sin(off),Math.cos(off));
+    const arrow = Math.abs(angle)<.23 ? '↑' : angle>0 ? '←' : '→';
+    bearing += '  ' + arrow + '  ' + Math.round(Math.hypot(player.x-main.at.x,player.z-main.at.z)) + ' M';
+  }
+  if ($('bearing').textContent !== bearing) $('bearing').textContent = bearing;
+  for (const [id,t] of targets) {
+    const quest = id === objectiveId;
+    const side = sideIds.includes(id);
+    const proximity = Math.hypot(player.x-t.at.x,player.z-t.at.z);
+    const talking = mode === 'dialogue' && conversation.id === id;
+    const show = t.enabled() && !talking && (quest || side && proximity<22 || cast[id] && proximity<11);
+    projected.copy(t.at).project(camera);
+    const above = projected.z < 1;
+    projected.copy(t.at);
+    projected.y += t.labelHeight || .47;
+    projected.project(camera);
+    const visible = show && above && Math.abs(projected.x)<.96 && Math.abs(projected.y)<.86;
+    t.label.hidden = !visible;
+    if (!visible) continue;
+    t.label.style.left = ((projected.x*.5+.5)*100).toFixed(2) + '%';
+    t.label.style.top = ((.5-projected.y*.5)*100).toFixed(2) + '%';
+    const label = (quest ? '◆ ' : side ? '◇ ' : '') + t.name;
+    if (t.label.textContent !== label) {
+      const mark = document.createElement('span');
+      mark.textContent = quest ? '◆ ' : side ? '◇ ' : '';
+      t.label.replaceChildren(mark,t.name);
+    }
+  }
+}
+function movePlayer(dt) {
+  const f = (input.has('w') || input.has('arrowup') ? 1 : 0) - (input.has('s') || input.has('arrowdown') ? 1 : 0);
+  const side = (input.has('d') ? 1 : 0) - (input.has('a') ? 1 : 0);
+  const turn = (input.has('arrowleft') ? 1 : 0) - (input.has('arrowright') ? 1 : 0);
+  yaw += turn*dt*1.65;
+  if (!f && !side) return;
+  const span = Math.hypot(f,side);
+  const speed = input.has('shift') ? 4.8 : 2.69;
+  const x = (Math.cos(yaw)*side-Math.sin(yaw)*f)*speed*dt/span;
+  const z = (-Math.sin(yaw)*side-Math.cos(yaw)*f)*speed*dt/span;
+  moveOnGround(player,player.x+x,player.z+z,.29);
+  const offset = Math.atan2(Math.sin(yaw-moveYaw),Math.cos(yaw-moveYaw));
+  moveYaw += offset*Math.min(1,dt*4.5);
+}
+
+let debugSteering = false;
+function tick(dt) {
+  elapsed += dt;
+  if (mode === 'walk') {
+    movePlayer(dt);
+    saveTimer += dt;
+    if (saveTimer >= 6) {
+      saveTimer = 0;
+      save();
+    }
+  }
+  if (mode === 'walk' || mode === 'dialogue' || mode === 'start') {
+    for (const dog of Object.values(dogs)) animateDog(dog,dt);
+  }
+  if (endingDelay > 0) {
+    endingDelay -= dt;
+    if (endingDelay <= 0) showEnding();
+  }
+  if (toastTimer > 0) {
+    toastTimer -= dt;
+    if (toastTimer <= 0) $('toast').hidden = true;
+  }
+  updateCamera();
+  clapperModel.visible = !flags.clapper && !(dogs.Winnie?.job?.stage === 'perform' && dogs.Winnie.job.time > 1.51);
+  raccoons.visible = Boolean(flags.muffinScent && flags.muffinVerdict !== 'latch');
+  muffin.visible = raccoons.visible && !flags.muffinVerdict;
+  for (const [index,kit] of kits.entries()) {
+    kit.rotation.y = Math.sin(elapsed*.92+index)*.23;
+    kit.position.y = Math.sin(elapsed*3 + index*1.14)*.025;
+  }
+  cast.rowan.g.visible = flags.verdict !== 'escape';
+  const lifted = plateReleased();
+  door.position.y = mix(door.position.y,lifted ? 2.48 : 0,Math.min(1,dt*4.7));
+  plateTop.position.y = mix(plateTop.position.y,lifted ? .025 : .068,Math.min(1,dt*9));
+  beamPivot.visible = Boolean(flags.lit);
+  beamPivot.rotation.y = elapsed*.52;
+  lens.material = flags.lit ? beaconLightMaterial : beaconDarkMaterial;
+  lensHalo.visible = Boolean(flags.lit);
+  tideMaterial.uniforms.time.value = elapsed;
+  for (const [i,b] of boats.entries()) {
+    b.position.y = -.59 + Math.sin(elapsed*1.55+i*2)*.074;
+    b.rotation.z = Math.sin(elapsed*1.05+i)*.027;
+  }
+  for (const [i,p] of Object.values(cast).entries()) {
+    p.upper.position.y = Math.sin(elapsed*1.68+i)*.018;
+    if (mode === 'dialogue' && cast[conversation.id] === p) {
+      const desired = Math.atan2(player.x-p.g.position.x,player.z-p.g.position.z);
+      const diff = desired-p.g.rotation.y;
+      p.g.rotation.y += Math.atan2(Math.sin(diff),Math.cos(diff))*Math.min(1,dt*6);
+    }
+  }
+  for (const {particles,data,visible} of trails) {
+    particles.visible = Boolean(visible());
+    if (!particles.visible) continue;
+    const points = particles.geometry.attributes.position;
+    for (let i=0;i<points.count;i++) points.setY(i,data[i*3+1]+Math.sin(i*.81-elapsed*3.4)*.13);
+    points.needsUpdate = true;
+  }
+}
+let hudClock = 0;
+function frame(dt) {
+  tick(dt);
+  hudClock += dt;
+  if (hudClock > .052) {
+    hudClock = 0;
+    if (mode !== 'start') updateLabels();
+    updatePrompt();
+  }
+  effect.render(scene,camera);
+}
+updateStatus();
+updateCamera();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(),.05)));
+
+Promise.all(DOG_NAMES.map(loadDog)).then(loaded => {
+  for (const dog of loaded) dogs[dog.name] = dog;
+  $('startButton').disabled = false;
+  $('startButton').textContent = Object.keys(flags).length ? 'Continue your watch' : 'Enter Saltmarsh Bay';
+  $('loadNote').textContent = 'Click to capture the mouse · WASD to walk';
+  updateStatus();
+}).catch(error => {
+  $('loadNote').textContent = 'A companion failed to load. Open this page over HTTP from the doggos root and reload.';
+  console.error(error);
+});
+
+if (DEBUG) {
+  window.saltmarsh = {
+    get ready() {return Object.keys(dogs).length === 3;},
+    get mode() {return mode;},
+    get focus() {return getFocus()?.id;},
+    get position() {return [player.x,player.z];},
+    get flags() {return {...flags};},
+    get beacon() {return beamPivot.visible;},
+    get dialogue() {return conversation && {...conversation};},
+    get door() {return door.position.y;},
+    get pack() {
+      return Object.fromEntries(Object.entries(dogs).map(([name,dog]) =>
+        [name,{position:dog.root.position.toArray(),job:dog.job?.action,stay:dog.staying,clips:Object.keys(dog.actions)}]));
+    },
+    lookAt(id) {
+      const t = targets.get(id);
+      if (!t) throw new Error('Unknown target ' + id);
+      const aim = t.at.clone().sub(camera.position);
+      yaw = Math.atan2(-aim.x,-aim.z);
+      pitch = Math.atan2(aim.y,Math.hypot(aim.x,aim.z));
+      updateCamera();
+    },
+    walkTo(x,z) {
+      debugSteering = true;
+      const points = route(player,v3(x,0,z),.29);
+      for (const dest of points) {
+        input.add('w');
+        for (let i=0; i<1500 && Math.hypot(dest.x-player.x,dest.z-player.z)>.045;i++) {
+          yaw = Math.atan2(player.x-dest.x,player.z-dest.z);
+          tick(1/60);
+        }
+        input.delete('w');
+      }
+      frame(1/60);
+      return this.position;
+    },
+    wait(seconds) {
+      debugSteering = true;
+      for (let i=0;i<Math.ceil(seconds*60);i++) tick(1/60);
+      frame(1/60);
+    },
+  };
+}
+</script>
+</body>
+</html>

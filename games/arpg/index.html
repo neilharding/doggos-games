@@ -1,0 +1,1599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Good Boys of Mossbrook</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #263a2c;
+    --muted: #5b6c4f;
+    --paper: #fff9e8;
+    --rim: #d3cba8;
+    --dark: #243d30;
+    font-family: "Trebuchet MS", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow: hidden; background: #cde8c8; color: var(--ink); }
+  #field, #field canvas, #feedback { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #field canvas { display: block; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #db8a39; outline-offset: 4px; }
+  .tag {
+    font-size: 10px; font-weight: 900; line-height: 1.2;
+    letter-spacing: .18em; text-transform: uppercase;
+  }
+  .panel {
+    background: var(--paper); border: 1px solid var(--rim);
+    box-shadow: 0 3px 0 #314b3455, 0 8px 24px #263a2c22;
+  }
+  #identity {
+    position: absolute; z-index: 1; left: 25px; top: 23px; padding: 10px 16px 11px;
+    background: var(--dark); color: #fff4d0; border-radius: 5px 17px 5px 5px;
+    border: 1px solid #e5d8a3; box-shadow: 0 3px 0 #314b3455; width: 222px;
+  }
+  #identity .tag { display: block; color: #b9d991; margin-bottom: 3px; }
+  #identity strong { font-family: Georgia, serif; font-size: 16px; letter-spacing: -.035em; white-space: nowrap; }
+  #party { position: absolute; z-index: 1; top: 101px; left: 25px; width: 222px; display: grid; gap: 7px; }
+  .dog {
+    --dog: #e69c54; padding: 8px; text-align: left; border-radius: 8px; display: grid; gap: 2px 9px;
+    grid-template-columns: 36px 1fr auto; align-items: center; min-height: 64px;
+  }
+  .dog[aria-pressed="true"] { outline: 2px solid var(--dark); outline-offset: 1px; background: #fffdf0; }
+  .dog:disabled { opacity: .63; cursor: default; }
+  .dog .crest {
+    display: grid; place-items: center; grid-column: 1; grid-row: 1 / 3; border-radius: 5px 5px 14px 14px;
+    background: var(--dog); width: 35px; height: 38px; color: #28372c; font: 900 22px Georgia, serif;
+    border: 1px solid #28372c44;
+  }
+  .dog strong { font-size: 15px; line-height: 1; }
+  .dog kbd { grid-row: 1; grid-column: 3; }
+  .dog .details { grid-column: 2 / 4; display: grid; gap: 3px; }
+  .dog .caption { display: flex; justify-content: space-between; font-size: 9px; font-weight: 800; color: var(--muted); }
+  .bar { display: block; background: #d9dbc2; overflow: hidden; height: 5px; border-radius: 3px; }
+  .bar i { display: block; height: 100%; width: 100%; background: #588347; transform-origin: left; }
+  .dog.critical .bar i { background: #be593d; }
+  kbd {
+    display: inline-grid; place-items: center; min-width: 20px; min-height: 20px; padding: 0 4px;
+    font: 800 11px "Trebuchet MS", sans-serif; border: 1px solid #cfc69f;
+    border-bottom-width: 2px; border-radius: 4px; background: #fffcf2;
+  }
+  #round {
+    position: absolute; z-index: 1; top: 23px; right: 25px; width: 232px; border-radius: 8px; padding: 13px 15px 12px;
+  }
+  #round .tag { color: var(--muted); }
+  .round-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #pips { display: flex; gap: 4px; }
+  #pips i { display: block; width: 7px; height: 7px; border-radius: 2px; background: #e4d9b2; transform: rotate(45deg); }
+  #pips .past { background: #789659; }
+  #pips .now { background: #d27e40; }
+  #wave-name { margin: 4px 0 6px; font: 700 23px/1 Georgia, serif; letter-spacing: -.035em; }
+  #round-status { min-height: 15px; margin: 0; color: var(--muted); font-size: 11px; font-weight: 800; }
+  #boss-hud {
+    position: absolute; z-index: 1; top: 27px; left: 50%; transform: translateX(-50%);
+    width: min(330px, 26vw); background: var(--dark); color: #fff2ce;
+    border: 1px solid #d5c88e; border-radius: 8px; padding: 10px 13px 11px;
+  }
+  #boss-hud .bar { margin-top: 7px; height: 8px; background: #152a21; }
+  #boss-hud .bar i { background: #e49a57; }
+  #boss-hud.exposed .bar i { background: #eed367; }
+  #banner {
+    position: absolute; top: 16%; left: 50%; transform: translate(-50%, -8px); text-align: center;
+    opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; white-space: nowrap;
+    text-shadow: 0 2px 0 #fdf5d8, 0 0 14px #fdf5d8;
+  }
+  #banner.shown { opacity: 1; transform: translate(-50%, 0); }
+  #banner strong { display: block; font: italic 700 clamp(26px, 4vw, 48px)/1 Georgia, serif; }
+  #banner small { display: block; margin-top: 6px; font-size: 12px; font-weight: 900; }
+  #controls {
+    position: absolute; z-index: 1; bottom: 22px; left: 25px; display: grid; gap: 5px;
+    border-radius: 8px; padding: 9px 12px; font-size: 11px; font-weight: 800;
+  }
+  #controls .tag { color: var(--muted); }
+  #controls kbd { min-height: 16px; min-width: 17px; font-size: 9px; }
+  #actions {
+    position: absolute; z-index: 2; left: 50%; bottom: 21px; transform: translateX(-50%); display: flex; gap: 6px;
+    border-radius: 12px; padding: 6px; color: #fff4d5; background: var(--dark); border: 1px solid #e1d19b;
+    box-shadow: 0 3px 0 #314b3466, 0 8px 24px #263a2c3a;
+  }
+  .action {
+    position: relative; overflow: hidden; display: grid; column-gap: 7px; row-gap: 3px;
+    grid-template-columns: auto 1fr; text-align: left; align-items: center; width: 141px;
+    background: #365342; border: 1px solid #617759; border-radius: 6px; padding: 7px 8px 8px;
+  }
+  .action:hover { background: #42634e; }
+  .action kbd { grid-row: 1 / 3; color: var(--ink); }
+  .action b { font-size: 12px; white-space: nowrap; }
+  .action small { color: #c6daaa; font-size: 9px; font-weight: 800; }
+  .action i { position: absolute; inset: auto 0 0; height: 3px; background: #e7be6e; transform-origin: left; }
+  #tip {
+    position: absolute; z-index: 1; right: 25px; bottom: 24px; width: 192px; text-align: right;
+    font-size: 11px; font-weight: 900; color: #30472e; text-shadow: 0 1px 2px #fff4cc;
+  }
+  #feedback { pointer-events: none; overflow: hidden; }
+  .float, .enemy-hp { position: absolute; top: 0; left: 0; will-change: transform; }
+  .float { color: #fff5ca; font-size: 15px; font-weight: 1000; text-align: center; white-space: nowrap; text-shadow: 0 1px 3px #172d21, 1px 0 #172d21, -1px 0 #172d21, 0 -1px #172d21; }
+  .float.heal { color: #dcff9b; }
+  .float.hurt { color: #ffae90; }
+  .float.weak { color: #ffe77e; }
+  .enemy-hp { border: 1px solid #263b2b; background: #4c523c; border-radius: 3px; width: 34px; height: 6px; overflow: hidden; }
+  .enemy-hp i { display: block; height: 100%; background: #e89262; transform-origin: left; }
+  #overlay {
+    position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 20px;
+    background: radial-gradient(ellipse at center, #2c473222 25%, #203e307d 100%);
+  }
+  #dialog {
+    width: min(496px, 100%); max-height: 100%; overflow: auto; position: relative; padding: 30px 38px 33px;
+    text-align: center; border-radius: 20px 20px 11px 11px; border: 1px solid #314737;
+    box-shadow: 0 6px 0 #294233, 0 18px 60px #263a2c55; background: #fff9e8;
+  }
+  #dialog::before { content: ""; display: block; position: absolute; inset: 7px; border: 1px solid #dfd5b5; border-radius: 14px 14px 7px 7px; pointer-events: none; }
+  .mark {
+    display: grid; place-content: center; width: 45px; height: 45px; margin: 0 auto 11px;
+    border-radius: 50% 50% 42% 42%; background: #d9e8a7; color: #3d5e42; border: 1px solid #b3c48b;
+  }
+  .mark svg { width: 30px; height: 30px; }
+  #overlay-tag { color: #6a7549; }
+  #overlay-title {
+    margin: 7px 0 12px; font: 700 clamp(43px, 7vw, 66px)/.9 Georgia, serif;
+    letter-spacing: -.075em; color: #264433;
+  }
+  #overlay-title em { color: #a95034; }
+  #overlay-copy { max-width: 345px; margin: 0 auto 18px; color: #4c5d42; font-size: 14px; line-height: 1.45; }
+  #start {
+    border: 1px solid #263c2d; border-radius: 6px; background: #3f6549; color: #fff6d6;
+    padding: 10px 24px; font-size: 13px; font-weight: 900; box-shadow: 0 3px 0 #283e2e;
+  }
+  #start:hover { background: #507a53; }
+  #start:disabled { opacity: .55; cursor: wait; }
+  #overlay-note { color: #6b7153; margin: 13px 0 0; font-size: 11px; font-weight: 800; }
+  @media (max-width: 800px) {
+    #identity { left: 10px; top: 10px; width: auto; padding: 7px 9px; }
+    #identity strong { font-size: 15px; }
+    #party { left: 10px; top: 67px; width: 148px; gap: 5px; }
+    .dog { grid-template-columns: 22px 1fr auto; min-height: 45px; gap: 2px 5px; padding: 4px; }
+    .dog .crest { width: 22px; height: 28px; font-size: 15px; }
+    .dog strong { font-size: 12px; }
+    .dog .caption { font-size: 8px; }
+    #round { right: 10px; top: 10px; width: 151px; padding: 8px; }
+    #wave-name { font-size: 17px; }
+    #controls { left: 10px; bottom: 76px; padding: 6px; font-size: 9px; }
+    #actions { bottom: 10px; gap: 4px; }
+    .action { width: min(115px, 29vw); padding: 6px 4px; gap: 2px 4px; }
+    .action b { font-size: 10px; }
+    #tip { display: none; }
+    #boss-hud { top: 90px; left: auto; right: 10px; transform: none; width: 135px; padding: 7px; }
+    #banner { top: 32%; }
+  }
+  @media (max-height: 500px) {
+    #dialog { padding: 15px 27px 18px; }
+    .mark { display: none; }
+    #overlay-title { font-size: 38px; }
+    #overlay-copy { margin-bottom: 9px; }
+    #controls { bottom: 9px; }
+  }
+</style>
+</head>
+<body>
+<div id="field" aria-hidden="true"></div>
+<div id="feedback" aria-hidden="true"></div>
+<main id="hud" hidden>
+  <div id="identity"><span class="tag">Mossbrook backyard</span><strong>Good Boys of Mossbrook</strong></div>
+  <div id="party" aria-label="Choose your dog"></div>
+  <section id="round" class="panel" aria-label="Wave status">
+    <div class="round-top"><span id="wave-label" class="tag">Wave 1 of 4</span><span id="pips" aria-hidden="true"></span></div>
+    <h2 id="wave-name">Acorn Patrol</h2>
+    <p id="round-status" role="status"></p>
+  </section>
+  <div id="boss-hud" hidden>
+    <div class="round-top"><span class="tag">Roomba King</span><span id="boss-state" class="tag"></span></div>
+    <span class="bar"><i id="boss-hp"></i></span>
+  </div>
+  <div id="banner"><strong></strong><small></small></div>
+  <aside id="controls" class="panel" aria-label="Keyboard controls">
+    <span class="tag">Controls</span>
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows to move</span>
+    <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> swap · hold <kbd>Space</kbd> attack</span>
+  </aside>
+  <div id="actions" aria-label="Active dog abilities">
+    <button class="action" data-move="0"><kbd>Space</kbd><b></b><small></small><i></i></button>
+    <button class="action" data-move="1"><kbd>Q</kbd><b></b><small></small><i></i></button>
+    <button class="action" data-move="2"><kbd>E</kbd><b></b><small></small><i></i></button>
+  </div>
+  <div id="tip">Pick up biscuits to heal.</div>
+</main>
+<div id="overlay">
+  <section id="dialog" aria-labelledby="overlay-title">
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 40 40" fill="currentColor"><ellipse cx="20" cy="26" rx="10" ry="8"/><ellipse cx="9" cy="18" rx="4" ry="5" transform="rotate(-26 9 18)"/><ellipse cx="15" cy="11" rx="4" ry="5" transform="rotate(-10 15 11)"/><ellipse cx="25" cy="11" rx="4" ry="5" transform="rotate(10 25 11)"/><ellipse cx="31" cy="18" rx="4" ry="5" transform="rotate(26 31 18)"/></svg>
+    </div>
+    <div id="overlay-tag" class="tag">Mossbrook backyard</div>
+    <h1 id="overlay-title">Good Boys of <em>Mossbrook</em></h1>
+    <p id="overlay-copy">The Roomba King stole the house. Hold the backyard with Winnie, Gus and Flynn, then send his appliance army packing.</p>
+    <button id="start" disabled>Loading the pack…</button>
+    <p id="overlay-note">WASD or arrows to move · Space to attack</p>
+  </section>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+
+const $ = id => document.getElementById(id);
+const clamp = THREE.MathUtils.clamp;
+const TAU = 2 * Math.PI;
+const SIZE = { Flynn: 1.0, Winnie: 0.95, Gus: 1.15 };
+const WALK_SPEED = 0.34;
+const YARD = { x: 8.1, z: 5.6 };
+const DOGS = [
+  { name: 'Winnie', role: 'Striker', color: '#e8a75f', hp: 116, speed: 4.55, start: [0.2, 1.1],
+    moves: [
+      { name: 'Nip Combo', cooldown: 0.35, detail: 'Three quick bites' },
+      { name: 'Zoomies', cooldown: 4.4, detail: 'Dash through danger' },
+      { name: 'Judgey Stare', cooldown: 8.5, detail: 'Stun in a cone' },
+    ] },
+  { name: 'Gus', role: 'Tank', color: '#ebc979', hp: 166, speed: 3.32, start: [-1.5, 1.95],
+    moves: [
+      { name: 'Jowl Slam', cooldown: 0.78, detail: 'Hit nearby enemies' },
+      { name: 'Scent Vision', cooldown: 13, detail: 'Reveal treats & weak points' },
+      { name: 'Bay', cooldown: 11, detail: 'Stun nearby enemies' },
+    ] },
+  { name: 'Flynn', role: 'Support', color: '#bcd68a', hp: 143, speed: 2.88, start: [1.9, 2],
+    moves: [
+      { name: 'Paw Swipe', cooldown: 0.64, detail: 'Push enemies back' },
+      { name: 'Sad Eyes', cooldown: 13, detail: 'Heal allies & calm foes' },
+      { name: 'Old-Dog Nap', cooldown: 21, detail: 'Heal the party over time' },
+    ] },
+];
+const WAVES = [
+  { name: 'Acorn Patrol', hint: 'Keep moving when a squirrel winds up.', groups: [[0, 'ssss'], [13, 'sss'], [25, 'sss']] },
+  { name: 'Clean Sweep', hint: 'Sidestep the vacuums when their lanes light up.', groups: [[0, 'vvss'], [15, 'vsss'], [31, 'vvss']] },
+  { name: 'Yard Sale', hint: 'Gus can sniff out hidden biscuits.', groups: [[0, 'vvsss'], [16, 'vvss'], [32, 'vsss'], [47, 'vvs']] },
+  { name: 'Roomba King', hint: 'Sniff out the King’s weak point with Gus.', groups: [[0, 'bss'], [24, 'vs'], [48, 'vv']] },
+];
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch (error) {
+  $('overlay-copy').textContent = 'This yard needs a browser with WebGL enabled.';
+  $('start').textContent = 'WebGL unavailable';
+  throw error;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true;
+renderer.localClippingEnabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('field').appendChild(renderer.domElement);
+const outlines = new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.16, 0.11, 0.09] });
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd4ebc8);
+scene.fog = new THREE.Fog(0xd4ebc8, 33, 56);
+const camera = new THREE.OrthographicCamera(-12, 12, 8, -8, 0.1, 65);
+const look = new THREE.Vector3();
+const cameraOffset = new THREE.Vector3(8, 15, 16);
+const screenRight = new THREE.Vector2(cameraOffset.z, -cameraOffset.x).normalize();
+const screenDown = new THREE.Vector2(cameraOffset.x, cameraOffset.z).normalize();
+const projected = new THREE.Vector3();
+
+scene.add(new THREE.HemisphereLight(0xeaf6ff, 0x7a9a5a, 1.2));
+const sun = new THREE.DirectionalLight(0xfff3dd, 2.2);
+sun.position.set(6, 12, -5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 35 });
+sun.shadow.normalBias = 0.025;
+sun.shadow.bias = -0.00015;
+scene.add(sun, sun.target);
+
+// Match the playground's three-step ramp and material exclusions on every dog.
+const ramp = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
+ramp.needsUpdate = true;
+const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
+const paint = new Map();
+function colorMaterial(color, outline = true) {
+  const key = color + ':' + outline;
+  if (!paint.has(key)) {
+    const material = toon(color);
+    if (!outline) material.userData.outlineParameters = { visible: false };
+    paint.set(key, material);
+  }
+  return paint.get(key);
+}
+const geo = {
+  box: new THREE.BoxGeometry(1, 1, 1),
+  egg: new THREE.SphereGeometry(0.5, 12, 8),
+  bush: new THREE.IcosahedronGeometry(0.5, 1),
+  stone: new THREE.DodecahedronGeometry(0.5, 0),
+  tube: new THREE.CylinderGeometry(0.5, 0.5, 1, 24),
+  point: new THREE.ConeGeometry(0.5, 1, 6),
+  gem: new THREE.OctahedronGeometry(0.5),
+  disk: new THREE.CircleGeometry(0.5, 40).rotateX(-Math.PI / 2),
+  ring: new THREE.RingGeometry(0.43, 0.5, 44).rotateX(-Math.PI / 2),
+};
+
+function part(parent, shape, color, x, y, z, sx, sy, sz, options = {}) {
+  const item = new THREE.Mesh(geo[shape], colorMaterial(color, options.outline !== false));
+  item.position.set(x, y, z);
+  item.scale.set(sx, sy, sz);
+  if (options.rotation) item.rotation.set(...options.rotation);
+  item.castShadow = options.shadow !== false;
+  parent.add(item);
+  return item;
+}
+
+let seed = 721;
+const decorRandom = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const batches = new Map();
+const stamp = new THREE.Object3D();
+function prop(shape, color, x, y, z, sx, sy, sz, options = {}) {
+  const material = colorMaterial(color, options.outline !== false);
+  const key = shape + ':' + material.id + ':' + Boolean(options.shadow);
+  if (!batches.has(key)) batches.set(key, { shape, material, shadow: Boolean(options.shadow), transforms: [] });
+  stamp.position.set(x, y, z);
+  stamp.scale.set(sx, sy, sz);
+  stamp.rotation.set(...(options.rotation || [0, 0, 0]));
+  stamp.updateMatrix();
+  batches.get(key).transforms.push(stamp.matrix.clone());
+}
+function addYard() {
+  const ground = part(scene, 'box', 0x96be72, 0, -0.27, 0, 76, 0.28, 76, { outline: false, shadow: false });
+  ground.receiveShadow = true;
+  part(scene, 'box', 0xc2ac69, 0, -0.297, 0, 17.55, 0.58, 12.6, { shadow: false });
+  const grass = part(scene, 'box', 0xa8cb71, 0, -0.09, 0, 17.5, 0.18, 12.55, { outline: false, shadow: false });
+  grass.receiveShadow = true;
+
+  for (let i = 0; i < 10; i++) {
+    const x = -7.3 + (i % 5) * 3.62;
+    const z = i < 5 ? -2.1 : 2.2;
+    prop('disk', [0xafcf76, 0xa2c76d, 0xabcd74][i % 3], x, 0.002 + i * 0.0006,
+      z + Math.sin(i * 1.9) * 1.7, 2.75 + (i % 3) * 0.48, 1, 2.2 + (i % 4) * 0.21, { outline: false });
+  }
+  prop('disk', 0xcbb576, 0, 0.011, -5.05, 5.8, 1, 1.8, { outline: false });
+  for (let i = -2; i <= 2; i++) {
+    prop('stone', i % 2 ? 0xe7cd9a : 0xf1dcad, i * 0.94, 0.024, -4.88 + Math.cos(i) * 0.12,
+      1.01, 0.13, 0.66, { outline: false, rotation: [0, i * 0.28, 0] });
+  }
+  for (let i = 0; i < 136; i++) {
+    const x = (decorRandom() - 0.5) * 16.2;
+    const z = (decorRandom() - 0.5) * 11.4;
+    const color = [0x94b95e, 0xa0c265, 0xc6dc88][i % 3];
+    for (let blade = -1; blade <= 1; blade++) {
+      prop('box', color, x + blade * 0.045, 0.019, z, 0.026, 0.025 + decorRandom() * 0.055, 0.022,
+        { outline: false, rotation: [0, i, blade * 0.4] });
+    }
+  }
+  for (let i = 0; i <= 28; i++) {
+    const x = -8.52 + i * 0.61;
+    const backH = Math.abs(x) < 1.28 ? 1.27 : 0.94;
+    fencePicket(x, -5.97, i, backH, 0);
+    fencePicket(x, 5.97, i, 0.62, 0);
+  }
+  for (let i = 1; i <= 19; i++) {
+    const z = -5.97 + i * 0.597;
+    fencePicket(-8.52, z, i, 0.84, Math.PI / 2);
+    fencePicket(8.52, z, i, 0.69, Math.PI / 2);
+  }
+  for (const y of [0.23, 0.56]) {
+    prop('box', 0xd59e66, 0, y, -6.01, 17.3, 0.105, 0.14);
+    prop('box', 0xd59e66, 0, y * 0.72, 6.02, 17.3, 0.09, 0.14);
+    for (const x of [-8.56, 8.56]) prop('box', 0xd59e66, x, y * 0.88, 0, 0.14, 0.09, 12.2);
+  }
+  for (const x of [-8.55, -4.5, -1.45, 1.45, 4.5, 8.55]) {
+    prop('box', 0xf3d39a, x, 0.55, -6.02, 0.27, 1.17, 0.27, { shadow: true });
+    prop('stone', 0xe5ae69, x, 1.22, -6.02, 0.31, 0.27, 0.31);
+  }
+  prop('box', 0xb4794e, 0, 0.73, -5.84, 2.65, 0.08, 0.10, { rotation: [0, 0, 0.27] });
+  prop('box', 0x76583b, 0.91, 0.84, -5.81, 0.24, 0.095, 0.12);
+  prop('box', 0xb58a60, 0, 1.48, -6.0, 2.96, 0.021, 0.022);
+  for (let i = -3; i <= 3; i++) {
+    prop('point', [0xe78669, 0xffd277, 0x83ad8c][(i + 3) % 3], i * 0.37, 1.37, -5.98,
+      0.235, 0.22, 0.06, { outline: false, rotation: [0, 0, Math.PI] });
+  }
+
+  // The empty front walk ends at a little gate and the pack's own doghouse.
+  const house = new THREE.Group();
+  house.position.set(-6.7, 0, -4.39);
+  house.rotation.y = 0.14;
+  scene.add(house);
+  part(house, 'box', 0xe49a69, 0, 0.45, 0, 1.47, 0.9, 1.30);
+  part(house, 'box', 0xf2c379, 0, 0.66, 0.655, 1.48, 0.10, 0.032);
+  part(house, 'box', 0x644d43, 0, 0.23, 0.668, 0.54, 0.46, 0.036);
+  part(house, 'egg', 0x644d43, 0, 0.46, 0.670, 0.54, 0.48, 0.041);
+  for (const sign of [-1, 1]) {
+    part(house, 'box', 0xbd6553, sign * 0.42, 1.02, 0, 1.03, 0.14, 1.57,
+      { rotation: [0, 0, -sign * 0.48] });
+    part(house, 'box', 0xf5cf8f, sign * 0.42, 0.98, 0.81, 1.01, 0.075, 0.075,
+      { rotation: [0, 0, -sign * 0.48] });
+  }
+  part(house, 'box', 0xce715a, 0, 1.26, 0, 0.14, 0.13, 1.6);
+  part(house, 'box', 0xe7c98a, 0, 0.046, 0.89, 0.80, 0.09, 0.51);
+
+  for (const [x, z] of [[6.95, -4.7], [-7.48, 3.95], [6.92, 4.62], [-3.65, -5.14], [4.43, -5.14]]) {
+    prop('disk', 0xb78159, x, 0.012, z, 2.04, 1, 0.85, { outline: false });
+    for (let i = -3; i <= 3; i++) {
+      const px = x + i * 0.26;
+      const pz = z + Math.cos(i * 3) * 0.17;
+      const h = 0.17 + decorRandom() * 0.15;
+      prop('box', 0x638d4e, px, h / 2, pz, 0.031, h, 0.03, { outline: false });
+      prop('egg', 0x6c9c53, px + 0.062, h * 0.4, pz, 0.15, 0.06, 0.043,
+        { outline: false, rotation: [0, 0, 0.53] });
+      prop('egg', [0xe58269, 0xffda70, 0xffefa9][(i + 3) % 3], px, h + 0.039, pz, 0.15, 0.15, 0.13,
+        { outline: false });
+    }
+  }
+  for (let i = 0; i < 23; i++) {
+    const x = (decorRandom() - 0.5) * 42;
+    const z = (decorRandom() - 0.5) * 30;
+    if (Math.abs(x) < 9.7 && Math.abs(z) < 7.8) continue;
+    const size = 0.8 + decorRandom() * 1.35;
+    prop('tube', 0x9d7d58, x, 0.56 * size, z, 0.24 * size, 1.45 * size, 0.25 * size,
+      { outline: false });
+    for (let j = 0; j < 3; j++) {
+      const a = j * TAU / 3;
+      prop('bush', [0x83ae5e, 0x95b964, 0xa9c971][j], x + Math.cos(a) * size * 0.55,
+        (1.37 + (j % 2) * 0.45) * size, z + Math.sin(a) * size * 0.55,
+        1.7 * size, 1.55 * size, 1.67 * size, { outline: false });
+    }
+  }
+  for (const [x, z, size] of [[-10, 2, 1.4], [-10.5, 3.1, 1.9], [9.8, -5.8, 2.2], [10.4, -4, 1.6], [3.8, -7.7, 1.5],
+    [6.1, -7.1, 2], [-5, -7.8, 1.6], [-6.4, -7.4, 2.1], [-10.5, -5.6, 2.1], [9.7, 4.2, 1.35]]) {
+    prop('bush', 0x94b963, x, size * 0.24, z, size, size * 0.52, size * 0.84, { outline: false });
+    prop('bush', 0xb4cd76, x + size * 0.17, size * 0.31, z, size * 0.7, size * 0.59, size * 0.75, { outline: false });
+  }
+  for (const { shape, material, shadow, transforms } of batches.values()) {
+    const batch = new THREE.InstancedMesh(geo[shape], material, transforms.length);
+    transforms.forEach((matrix, i) => batch.setMatrixAt(i, matrix));
+    batch.castShadow = shadow;
+    batch.receiveShadow = true;
+    scene.add(batch);
+  }
+  batches.clear();
+}
+function fencePicket(x, z, i, h, angle) {
+  const color = [0xefc98e, 0xf3d29c, 0xeabf84][i % 3];
+  const rotation = [0, angle, 0];
+  prop('box', color, x, h / 2, z, 0.43, h, 0.12, { rotation });
+  prop('stone', color, x, h - 0.008, z, 0.44, 0.21, 0.138, { rotation });
+}
+addYard();
+
+const shadowCanvas = document.createElement('canvas');
+shadowCanvas.width = shadowCanvas.height = 64;
+const shadowContext = shadowCanvas.getContext('2d');
+const shadowGradient = shadowContext.createRadialGradient(32, 32, 4, 32, 32, 31);
+shadowGradient.addColorStop(0, 'rgba(42,63,30,.56)');
+shadowGradient.addColorStop(0.52, 'rgba(42,63,30,.33)');
+shadowGradient.addColorStop(1, 'rgba(42,63,30,0)');
+shadowContext.fillStyle = shadowGradient;
+shadowContext.fillRect(0, 0, 64, 64);
+const shadowTexture = new THREE.CanvasTexture(shadowCanvas);
+const shade = new THREE.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false });
+shade.userData.outlineParameters = { visible: false };
+const shadeGeometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+function contactShadow(parent, size, squash = 0.75) {
+  const mesh = new THREE.Mesh(shadeGeometry, shade);
+  mesh.scale.set(size, 1, size * squash);
+  mesh.position.y = 0.03;
+  parent.add(mesh);
+}
+function flatMaterial(color, opacity = 1) {
+  const material = new THREE.MeshBasicMaterial({ color, opacity, transparent: opacity !== 1,
+    depthWrite: false, side: THREE.DoubleSide });
+  material.userData.outlineParameters = { visible: false };
+  return material;
+}
+function flatMesh(shape, color, opacity = 1) {
+  return new THREE.Mesh(geo[shape], flatMaterial(color, opacity));
+}
+
+const party = [];
+const enemies = [];
+const shots = [];
+const treats = [];
+const effects = [];
+const numbers = [];
+const keys = new Set();
+let active;
+let mode = 'loading';
+let waveIndex = -1;
+let waveAge = 0;
+let groupIndex = 0;
+let breakTime = 0;
+let timePlayed = 0;
+let bannerUntil = 0;
+let tipUntil = 0;
+let uiCountdown = 0;
+let defeated = 0;
+
+async function loadDog(data, index) {
+  const path = '../../models/' + data.name + '/Cartoon/anime/' + data.name + 'Anime.glb';
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(data.name + ' model returned HTTP ' + response.status);
+  const gltf = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
+  const model = gltf.scene;
+  model.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    const source = mesh.material;
+    const material = source.name === 'Eye shine' ?
+      new THREE.MeshBasicMaterial({ color: 0xffffff }) : toon(source.color, { map: source.map || null });
+    if (['Eye shine', 'Ink line', 'Eye', 'Nose', 'Haw'].includes(source.name) || source.name.startsWith('Eyelid')) {
+      material.userData.outlineParameters = { visible: false };
+    }
+    material.name = source.name;
+    mesh.material = material;
+    mesh.castShadow = true;
+    mesh.frustumCulled = false;
+  });
+  const root = new THREE.Group();
+  const pose = new THREE.Group();
+  root.add(pose);
+  pose.add(model);
+  contactShadow(root, 1.65 * SIZE[data.name]);
+  const marker = flatMesh('ring', new THREE.Color(data.color).lerp(new THREE.Color(0xfff5bf), 0.55));
+  marker.position.y = 0.047;
+  marker.scale.setScalar(1.48 * SIZE[data.name]);
+  root.add(marker);
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = Object.fromEntries(gltf.animations.map(clip => [clip.name, mixer.clipAction(clip)]));
+  actions.Idle.play().time = index * 0.29;
+  const dog = { ...data, root, pose, marker, mixer, actions, current: actions.Idle,
+    maxHp: data.hp, radius: 0.35 * SIZE[data.name], walkSpeed: WALK_SPEED * SIZE[data.name],
+    heading: 1.9, face: 1.9, cooldowns: [0, 0, 0], invulnerable: 0,
+    hitTimer: 0, dashTime: 0, napTime: 0, auraTime: 0, healClock: 0, swing: 0, swingMax: 1, combo: 0 };
+  scene.add(root);
+  return dog;
+}
+
+function animateDog(dog, speed, dt) {
+  const next = speed > 0.045 ? dog.actions.Walk : dog.actions.Idle;
+  if (next !== dog.current) {
+    next.reset().play();
+    dog.current.crossFadeTo(next, 0.15, false);
+    dog.current = next;
+  }
+  dog.actions.Walk.timeScale = clamp(speed / (dog.walkSpeed * 5), 0.7, 2.8);
+  dog.mixer.update(dt);
+  dog.face += Math.atan2(Math.sin(dog.heading - dog.face), Math.cos(dog.heading - dog.face)) * Math.min(1, dt * 19);
+  dog.root.rotation.y = dog.face;
+  const swing = dog.swing > 0 ? Math.sin((1 - dog.swing / dog.swingMax) * Math.PI) : 0;
+  const targetY = dog.hp <= 0 ? 0.37 : dog.napTime > 0 ? 0.42 : 1 + swing * 0.08;
+  dog.pose.scale.y = THREE.MathUtils.lerp(dog.pose.scale.y, targetY, Math.min(1, dt * 14));
+  dog.pose.scale.x = 1 + swing * 0.13 + (dog.dashTime > 0 ? 0.15 : 0);
+  dog.pose.rotation.z = dog.hp <= 0 ? -0.27 : dog.napTime > 0 ? 0.11 : -swing * 0.13 - dog.hitTimer * 0.55;
+  dog.pose.position.set(swing * 0.19, swing * 0.13, 0);
+  dog.marker.visible = dog === active && mode === 'playing';
+}
+
+function makeEnemy(type) {
+  const root = new THREE.Group();
+  const pose = new THREE.Group();
+  root.add(pose);
+  const boss = type === 'b';
+  const squirrel = type === 's';
+  const enemy = { root, pose, type, boss, phase: 'idle', timer: 0.55 + Math.random(), bearing: 0,
+    hp: squirrel ? 54 : boss ? 1740 : 115, r: squirrel ? 0.37 : boss ? 0.94 : 0.57,
+    pace: squirrel ? 2.6 : boss ? 1.65 : 1.9, step: Math.random() * TAU,
+    hitTimer: 0, stun: 0, vulnerable: 0, weak: 0, attackCount: 0, distracted: 0,
+  };
+  enemy.maxHp = enemy.hp;
+  const eye = 0x3d3432;
+  if (squirrel) {
+    part(pose, 'egg', 0xb86d49, -0.22, 0.35, 0, 0.55, 0.50, 0.49);
+    part(pose, 'egg', 0xe7a666, 0.03, 0.28, 0, 0.39, 0.35, 0.36);
+    part(pose, 'egg', 0xca8157, 0.18, 0.57, 0, 0.46, 0.39, 0.44);
+    part(pose, 'egg', 0xf3cb8b, 0.37, 0.5, 0, 0.22, 0.18, 0.28);
+    part(pose, 'egg', eye, 0.464, 0.53, 0, 0.075, 0.077, 0.085, { outline: false });
+    for (const z of [-0.16, 0.16]) {
+      part(pose, 'egg', 0xa85d47, 0.12, 0.77, z, 0.15, 0.20, 0.13);
+      part(pose, 'egg', eye, 0.32, 0.61, z * 1.08, 0.082, 0.105, 0.068, { outline: false });
+      part(pose, 'egg', 0xffedb5, -0.035, 0.10, z, 0.27, 0.14, 0.15);
+    }
+    const tail = new THREE.Group();
+    tail.position.set(-0.35, 0.22, 0);
+    pose.add(tail);
+    part(tail, 'egg', 0xa75f48, -0.22, 0.26, 0, 0.48, 0.72, 0.37, { rotation: [0, 0, -0.44] });
+    part(tail, 'egg', 0xce8859, -0.31, 0.43, 0, 0.38, 0.54, 0.32, { rotation: [0, 0, -0.22] });
+    enemy.tail = tail;
+  } else {
+    const body = boss ? 0x546a72 : 0x6c9891;
+    const bumper = boss ? 0x343c47 : 0x415954;
+    part(pose, 'tube', bumper, 0, 0.14, 0, 1.19, 0.30, 0.99);
+    part(pose, 'tube', body, 0, 0.32, 0, 1.17, 0.22, 0.96);
+    part(pose, 'tube', 0x9fc3ac, -0.09, 0.45, 0, 0.51, 0.07, 0.54);
+    part(pose, 'tube', 0x49635d, -0.09, 0.495, 0, 0.16, 0.045, 0.16);
+    part(pose, 'box', 0x303d43, 0.486, 0.305, 0, 0.16, 0.16, 0.54);
+    for (const z of [-0.15, 0.15]) {
+      part(pose, 'egg', boss ? 0xffad52 : 0xf9a86e, 0.572, 0.324, z, 0.082, 0.094, 0.13,
+        { outline: false });
+      part(pose, 'box', bumper, -0.10, 0.12, z * 2.88, 0.34, 0.21, 0.17);
+    }
+    if (boss) {
+      pose.scale.setScalar(1.85);
+      part(pose, 'tube', 0xe4ad52, -0.10, 0.56, 0, 0.55, 0.17, 0.53);
+      for (let i = 0; i < 6; i++) {
+        const a = i * TAU / 6;
+        part(pose, 'point', 0xf2bb5d, -0.10 + Math.cos(a) * 0.22, 0.72, Math.sin(a) * 0.22,
+          0.18, i === 0 ? 0.31 : 0.22, 0.18);
+      }
+      part(pose, 'gem', 0xf28c65, -0.10, 0.71, 0, 0.19, 0.29, 0.19);
+      enemy.weakMarker = part(pose, 'gem', 0xffe475, -0.67, 0.65, 0, 0.24, 0.3, 0.24,
+        { shadow: false });
+      enemy.weakMarker.visible = false;
+    } else {
+      part(pose, 'box', 0x5d7c76, -0.30, 0.57, 0, 0.12, 0.26, 0.09, { rotation: [0, 0, 0.48] });
+      part(pose, 'box', 0x385b54, -0.36, 0.68, 0, 0.13, 0.09, 0.36);
+    }
+    enemy.brush = new THREE.Group();
+    enemy.brush.position.set(0.42, 0.068, 0.34);
+    pose.add(enemy.brush);
+    for (let i = 0; i < 3; i++) {
+      const a = i * TAU / 3;
+      part(enemy.brush, 'box', 0xb8b082, Math.cos(a) * 0.11, 0, Math.sin(a) * 0.11, 0.23, 0.034, 0.041,
+        { outline: false, shadow: false, rotation: [0, -a, 0] });
+    }
+  }
+  contactShadow(root, boss ? 2.9 : 1.42, 0.88);
+  if (!boss) {
+    const bar = document.createElement('span');
+    bar.className = 'enemy-hp';
+    bar.innerHTML = '<i></i>';
+    bar.hidden = true;
+    $('feedback').append(bar);
+    enemy.bar = bar;
+  }
+  scene.add(root);
+  enemies.push(enemy);
+  return enemy;
+}
+
+function place(actor, x, z) {
+  const radius = actor.radius || actor.r;
+  const limitX = 8.42 - radius;
+  const limitZ = 5.86 - radius;
+  x = clamp(x, -limitX, limitX);
+  z = clamp(z, -limitZ, limitZ);
+  const dx = x + 6.7;
+  const dz = z + 4.39;
+  const wall = 0.78 + radius * 0.6;
+  const gap = Math.hypot(dx, dz);
+  if (gap < wall && gap > 0) {
+    x = -6.7 + dx * wall / gap;
+    z = -4.39 + dz * wall / gap;
+  }
+  actor.root.position.x = clamp(x, -limitX, limitX);
+  actor.root.position.z = clamp(z, -limitZ, limitZ);
+}
+function distance(a, b) {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+function aim(from, to) {
+  return Math.atan2(from.z - to.z, to.x - from.x);
+}
+function stepActor(actor, heading, speed, dt) {
+  const { x, z } = actor.root.position;
+  place(actor, x + Math.cos(heading) * speed * dt, z - Math.sin(heading) * speed * dt);
+}
+function moveAway(actor, origin, length) {
+  stepActor(actor, aim(origin, actor.root.position), length, 1);
+}
+function nearestEnemy(pos, max = Infinity, filter = () => true) {
+  let target = null;
+  for (const enemy of enemies) {
+    const d = distance(pos, enemy.root.position);
+    if (enemy.hp > 0 && d < max && filter(enemy)) {
+      target = enemy;
+      max = d;
+    }
+  }
+  return target;
+}
+function angleBetween(a, b) {
+  return Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+}
+function dogTargets(dog, range, spread = Math.PI) {
+  const pos = dog.root.position;
+  return enemies.filter(enemy => enemy.hp > 0 && distance(pos, enemy.root.position) < range + enemy.r &&
+    angleBetween(dog.heading, aim(pos, enemy.root.position)) <= spread);
+}
+
+function discGeometry(radius, angle = TAU) {
+  return new THREE.CircleGeometry(radius, 42, -angle / 2, angle).rotateX(-Math.PI / 2);
+}
+const yardClips = [
+  new THREE.Plane(new THREE.Vector3(1, 0, 0), 8.48),
+  new THREE.Plane(new THREE.Vector3(-1, 0, 0), 8.48),
+  new THREE.Plane(new THREE.Vector3(0, 0, 1), 5.91),
+  new THREE.Plane(new THREE.Vector3(0, 0, -1), 5.91),
+];
+function fieldGraphic(geometry, color, opacity) {
+  const material = flatMaterial(color, opacity);
+  material.clippingPlanes = yardClips;
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.y = 0.049;
+  scene.add(mesh);
+  return mesh;
+}
+function removeGraphic(mesh, keepGeometry = false) {
+  if (!mesh) return;
+  mesh.removeFromParent();
+  mesh.material.dispose();
+  if (!keepGeometry) mesh.geometry.dispose();
+}
+function ringAt(pos, color, radius, life = 0.4, opacity = 0.69) {
+  const mesh = fieldGraphic(geo.ring, color, opacity);
+  mesh.position.set(pos.x, 0.055, pos.z);
+  effects.push({ mesh, remaining: life, life, radius, opacity, kind: 'ring' });
+}
+function coneAt(pos, bearing, radius, angle, color, life) {
+  const mesh = fieldGraphic(discGeometry(radius, angle), color, 0.38);
+  mesh.position.set(pos.x, 0.052, pos.z);
+  mesh.rotation.y = bearing;
+  effects.push({ mesh, remaining: life, life, opacity: 0.38, kind: 'cone' });
+}
+
+const sparkleMaterials = new Map();
+function burst(pos, color, count = 5, height = 0.36) {
+  if (!sparkleMaterials.has(color)) {
+    const material = flatMaterial(color);
+    sparkleMaterials.set(color, material);
+  }
+  const material = sparkleMaterials.get(color);
+  for (let i = 0; i < count; i++) {
+    const a = (i + Math.random()) * TAU / count;
+    const mesh = new THREE.Mesh(geo.gem, material);
+    mesh.position.set(pos.x, height, pos.z);
+    const size = 0.09 + Math.random() * 0.10;
+    mesh.scale.setScalar(size);
+    scene.add(mesh);
+    effects.push({ mesh, size, remaining: 0.47, life: 0.47, kind: 'spark',
+      vx: Math.cos(a) * (1.1 + Math.random() * 1.6), vy: 0.9 + Math.random() * 1.3,
+      vz: Math.sin(a) * (1.1 + Math.random() * 1.6) });
+  }
+}
+
+function floatAt(pos, text, kind = '', y = 0.88) {
+  const node = document.createElement('span');
+  node.className = 'float ' + kind;
+  node.textContent = text;
+  $('feedback').append(node);
+  numbers.push({ node, position: new THREE.Vector3(pos.x + (Math.random() - 0.5) * 0.25, y, pos.z), life: 0.79 });
+}
+function pin(node, pos, y) {
+  projected.set(pos.x, y, pos.z).project(camera);
+  const x = (1 + projected.x) * innerWidth / 2;
+  const screenY = (1 - projected.y) * innerHeight / 2;
+  node.style.transform = 'translate3d(' + x + 'px,' + screenY + 'px,0) translate(-50%,-100%)';
+}
+function addTreat(x, z, hidden = false) {
+  const root = new THREE.Group();
+  const biscuit = new THREE.Group();
+  const biscuitColor = hidden ? 0xffcf66 : 0xe8af62;
+  part(biscuit, 'box', biscuitColor, 0, 0, 0, 0.31, 0.09, 0.14, { shadow: false });
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      part(biscuit, 'egg', biscuitColor, sx * 0.14, 0, sz * 0.069, 0.16, 0.11, 0.16, { shadow: false });
+    }
+  }
+  root.add(biscuit);
+  contactShadow(root, 0.48, 0.8);
+  root.position.set(x, 0, z);
+  root.visible = !hidden;
+  scene.add(root);
+  treats.push({ root, biscuit, hidden, age: Math.random() * 3, life: hidden ? Infinity : 29, value: hidden ? 34 : 23 });
+}
+function heal(dog, amount) {
+  if (dog.hp <= 0) return;
+  const gained = Math.min(dog.maxHp - dog.hp, amount);
+  dog.hp += gained;
+  if (gained > 0) floatAt(dog.root.position, '+' + Math.ceil(gained), 'heal', 0.94);
+}
+function removeEnemy(enemy) {
+  enemy.root.removeFromParent();
+  enemy.bar?.remove();
+  removeGraphic(enemy.warning);
+  enemy.warning = null;
+}
+
+function damageEnemy(enemy, rawDamage, origin, knock = 0) {
+  if (enemy.hp <= 0) return;
+  const exposed = enemy.weak > 0 || enemy.vulnerable > 0;
+  const damage = Math.round(rawDamage * (enemy.weak > 0 ? 1.55 : enemy.vulnerable > 0 ? 1.26 : 1));
+  enemy.hp = Math.max(0, enemy.hp - damage);
+  enemy.hitTimer = 0.2;
+  if (knock && !enemy.boss && enemy.phase !== 'charge') moveAway(enemy, origin, knock);
+  floatAt(enemy.root.position, damage, exposed ? 'weak' : '', enemy.boss ? 1.74 : 1.05);
+  if (enemy.hp <= 0) {
+    const pos = enemy.root.position;
+    ringAt(pos, 0xffd37b, 1.38);
+    burst(pos, 0xffc87a, 7);
+    removeEnemy(enemy);
+    defeated++;
+    if (!enemy.boss && (defeated % 2 === 0 || Math.random() < 0.24)) addTreat(pos.x, pos.z);
+  }
+}
+function setActive(dog) {
+  if (!dog || dog.hp <= 0) return;
+  active = dog;
+  uiCountdown = 0;
+  syncHUD();
+}
+function damageDog(dog, rawDamage, origin) {
+  if (dog.hp <= 0 || dog.invulnerable > 0) return;
+  const damage = Math.round(rawDamage * (dog.napTime > 0 ? 1.25 : 1));
+  dog.hp = Math.max(0, dog.hp - damage);
+  dog.hitTimer = 0.29;
+  dog.invulnerable = 0.42;
+  if (dog.napTime <= 0) moveAway(dog, origin, 0.29);
+  floatAt(dog.root.position, '−' + damage, 'hurt', 0.9);
+  burst(dog.root.position, 0xff9a82, 3);
+  if (dog.hp > 0) return;
+  dog.napTime = dog.auraTime = dog.dashTime = 0;
+  if (party.every(member => member.hp <= 0)) endGame(false);
+  else if (dog === active) setActive(party.find(member => member.hp > 0));
+}
+
+function stopEnemy(enemy, duration) {
+  enemy.stun = Math.max(enemy.stun, enemy.boss ? duration * 0.3 : duration);
+  enemy.phase = 'idle';
+  enemy.timer = 0.66;
+  removeGraphic(enemy.warning);
+  enemy.warning = null;
+}
+function swingDog(dog, duration) {
+  dog.swing = dog.swingMax = duration;
+}
+function nipOrSlam(dog, assisted) {
+  const pos = dog.root.position;
+  const gus = dog.name === 'Gus';
+  const winnie = dog.name === 'Winnie';
+  const range = gus ? 1.67 : winnie ? 1.34 : 1.44;
+  const target = nearestEnemy(pos, range + 1, enemy => distance(pos, enemy.root.position) < range + enemy.r);
+  if (target && !dog.driving) dog.heading = aim(pos, target.root.position);
+  const victims = dogTargets(dog, range, gus ? Math.PI : 1.13);
+  swingDog(dog, gus ? 0.38 : 0.26);
+  if (gus) ringAt(pos, 0xffd383, 3.55, 0.35);
+  else coneAt(pos, dog.heading, range + 0.26, 1.7, winnie ? 0xffdf9d : 0xfff5bd, 0.19);
+  const finisher = winnie && ++dog.combo % 3 === 0;
+  for (const enemy of victims) {
+    damageEnemy(enemy, assisted ? (gus ? 15 : 11) : gus ? 42 : winnie ? (finisher ? 30 : 17) : 25,
+      pos, gus ? 0.27 : finisher || !winnie ? 0.34 : 0.07);
+    if (enemy.hp > 0) burst(enemy.root.position, 0xffe3a1, 3);
+  }
+}
+function useMove(dog, index, assisted = false) {
+  if (mode !== 'playing' || dog.hp <= 0 || dog.cooldowns[index] > 0 || dog.napTime > 0 || dog.dashTime > 0) return;
+  const pos = dog.root.position;
+  dog.cooldowns[index] = assisted ? 1.3 : dog.moves[index].cooldown;
+  if (index === 0) {
+    nipOrSlam(dog, assisted);
+    return;
+  }
+  if (dog.name === 'Winnie') {
+    if (index === 1) {
+      dog.dashTime = 0.34;
+      dog.dashHeading = dog.heading;
+      dog.invulnerable = Math.max(dog.invulnerable, 0.41);
+      dog.dashHits = new Set();
+      dog.dashTrail = 0;
+    } else {
+      coneAt(pos, dog.heading, 4.75, 1.72, 0xffec9b, 0.58);
+      swingDog(dog, 0.48);
+      for (const enemy of dogTargets(dog, 4.4, 0.86)) {
+        stopEnemy(enemy, 2.35);
+        enemy.vulnerable = 4;
+        damageEnemy(enemy, 14, pos);
+        if (enemy.hp > 0) floatAt(enemy.root.position, 'Stunned', 'weak', 1.35);
+      }
+    }
+  } else if (dog.name === 'Gus') {
+    if (index === 1) {
+      ringAt(pos, 0xffdf77, 12, 0.91);
+      let found = 0;
+      for (const treat of treats) {
+        if (!treat.hidden) continue;
+        treat.hidden = false;
+        treat.root.visible = true;
+        const dest = treat.root.position;
+        ringAt(dest, 0xffe575, 1.32, 1.5);
+        const length = distance(pos, dest);
+        const steps = Math.ceil(length * 1.7);
+        for (let i = 1; i < steps; i++) {
+          const mesh = fieldGraphic(geo.disk, 0xffdc78, 0.83);
+          const t = i / steps;
+          mesh.position.set(THREE.MathUtils.lerp(pos.x, dest.x, t), 0.057, THREE.MathUtils.lerp(pos.z, dest.z, t));
+          mesh.scale.setScalar(0.15 + (i % 2) * 0.07);
+          effects.push({ mesh, remaining: 3.5 + t, life: 4.5, opacity: 0.83, kind: 'trail' });
+        }
+        found++;
+      }
+      const boss = enemies.find(enemy => enemy.boss && enemy.hp > 0);
+      if (boss) {
+        boss.weak = 8;
+        floatAt(boss.root.position, 'Weak point revealed!', 'weak', 2.1);
+        setTip('The exposed King takes extra damage.');
+      } else {
+        setTip(found ? 'Follow the scent trail to a buried biscuit.' : 'Gus has sniffed out this wave’s biscuits.');
+      }
+    } else {
+      ringAt(pos, 0xf8cf78, 7.1, 0.59);
+      swingDog(dog, 0.54);
+      for (const enemy of dogTargets(dog, 3.4)) {
+        stopEnemy(enemy, 2.15);
+        damageEnemy(enemy, 13, pos, 0.21);
+      }
+    }
+  } else if (index === 1) {
+    dog.auraTime = 4.8;
+    dog.healClock = 0;
+    ringAt(pos, 0xccf5a3, 7.1, 0.7);
+    setTip('Stay near Flynn to share his healing aura.');
+  } else {
+    dog.napTime = 3.7;
+    dog.healClock = 0;
+    dog.auraTime = 0;
+    floatAt(pos, 'Z z z', 'heal', 1.08);
+    ringAt(pos, 0xbfe49a, 4.1, 0.75);
+    setTip('Flynn is exposed while napping. Swap to cover him.');
+  }
+  uiCountdown = 0;
+}
+
+function advanceStatus(dog, dt) {
+  dog.invulnerable = Math.max(0, dog.invulnerable - dt);
+  dog.hitTimer = Math.max(0, dog.hitTimer - dt);
+  dog.swing = Math.max(0, dog.swing - dt);
+  for (let i = 0; i < 3; i++) dog.cooldowns[i] = Math.max(0, dog.cooldowns[i] - dt);
+  if (dog.napTime <= 0 && dog.auraTime <= 0) return;
+  const napping = dog.napTime > 0;
+  dog.napTime = Math.max(0, dog.napTime - dt);
+  dog.auraTime = Math.max(0, dog.auraTime - dt);
+  dog.healClock -= dt;
+  if (dog.healClock > 0) return;
+  dog.healClock = napping ? 0.92 : 0.95;
+  const pos = dog.root.position;
+  for (const member of party) {
+    if (napping || distance(pos, member.root.position) < 3.5) heal(member, napping ? 8 : 5);
+  }
+  if (napping) {
+    ringAt(pos, 0xcdeea2, 3.1, 0.65, 0.59);
+    return;
+  }
+  ringAt(pos, 0xcdeea2, 7, 0.68, 0.50);
+  for (const foe of enemies) {
+    if (foe.hp <= 0 || foe.boss || distance(pos, foe.root.position) > 3.45) continue;
+    foe.distracted = 1.25;
+    if (foe.phase !== 'charge') stopEnemy(foe, 0.29);
+  }
+}
+
+function driveDog(dog, dt) {
+  const right = Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft'));
+  const down = Number(keys.has('s') || keys.has('arrowdown')) - Number(keys.has('w') || keys.has('arrowup'));
+  dog.driving = Boolean(right || down);
+  if (dog.driving) {
+    const dx = screenRight.x * right + screenDown.x * down;
+    const dz = screenRight.y * right + screenDown.y * down;
+    dog.heading = Math.atan2(-dz, dx);
+  }
+  if (keys.has('q')) useMove(dog, 1);
+  if (keys.has('e')) useMove(dog, 2);
+  if (keys.has(' ')) useMove(dog, 0);
+  if (!dog.driving || dog.dashTime > 0) return 0;
+  stepActor(dog, dog.heading, dog.speed, dt);
+  return dog.speed;
+}
+function followDog(dog, dt) {
+  const pos = dog.root.position;
+  const lead = active.root.position;
+  const target = nearestEnemy(pos, 3.8, foe => distance(lead, foe.root.position) < 5.25);
+  const dogIndex = party.indexOf(dog);
+  const formationIndex = dogIndex > party.indexOf(active) ? dogIndex - 1 : dogIndex;
+  const side = formationIndex === 0 ? -1 : 1;
+  const offset = -active.heading;
+  const slot = { x: lead.x - Math.cos(offset) * 1.11 - Math.sin(offset) * side * 1.1,
+    z: lead.z - Math.sin(offset) * 1.11 + Math.cos(offset) * side * 1.1 };
+  dog.driving = false;
+  if (target) {
+    const targetPos = target.root.position;
+    dog.heading = aim(pos, targetPos);
+    const reach = (dog.name === 'Gus' ? 1.60 : 1.28) + target.r;
+    if (distance(pos, targetPos) < reach) {
+      useMove(dog, 0, true);
+      return 0;
+    }
+    stepActor(dog, dog.heading, dog.speed * 0.92, dt);
+    return dog.speed * 0.92;
+  }
+  if (distance(pos, slot) < 0.48) return 0;
+  dog.heading = aim(pos, slot);
+  const speed = Math.max(dog.speed, active.speed * (distance(pos, lead) > 2.8 ? 1.02 : 0.73));
+  stepActor(dog, dog.heading, speed, dt);
+  return speed;
+}
+function updateDog(dog, dt) {
+  advanceStatus(dog, dt);
+  let speed = 0;
+  if (dog.hp > 0 && dog.napTime <= 0 && dog.dashTime <= 0) speed = dog === active ? driveDog(dog, dt) : followDog(dog, dt);
+  if (dog.dashTime > 0) {
+    speed = 11.65;
+    dog.dashTime = Math.max(0, dog.dashTime - dt);
+    dog.heading = dog.dashHeading;
+    stepActor(dog, dog.heading, speed, dt);
+    for (const enemy of dogTargets(dog, 0.63)) {
+      if (dog.dashHits.has(enemy)) continue;
+      dog.dashHits.add(enemy);
+      damageEnemy(enemy, 23, dog.root.position, 0.34);
+    }
+    dog.dashTrail -= dt;
+    if (dog.dashTrail < 0) {
+      dog.dashTrail = 0.07;
+      burst(dog.root.position, 0xffdf98, 3, 0.19);
+    }
+  }
+  animateDog(dog, speed, dt);
+}
+
+function separatePack(dt) {
+  for (let i = 0; i < party.length; i++) {
+    const dog = party[i];
+    if (dog.hp <= 0) continue;
+    for (let j = i + 1; j < party.length; j++) {
+      const other = party[j];
+      if (other.hp <= 0) continue;
+      const gap = distance(dog.root.position, other.root.position);
+      const spacing = dog.radius + other.radius + 0.51;
+      if (gap >= spacing) continue;
+      const angle = gap > 0.001 ? aim(dog.root.position, other.root.position) : dog.heading + Math.PI / 2;
+      const push = (spacing - gap) * 8;
+      if (dog !== active && dog.napTime <= 0 && dog.dashTime <= 0) stepActor(dog, angle + Math.PI, push, dt);
+      if (other !== active && other.napTime <= 0 && other.dashTime <= 0) stepActor(other, angle, push, dt);
+    }
+  }
+}
+
+function exitAttack(enemy, recovery) {
+  removeGraphic(enemy.warning);
+  enemy.warning = null;
+  enemy.phase = 'idle';
+  enemy.timer = recovery;
+}
+function windup(enemy, target, attack) {
+  const pos = enemy.root.position;
+  enemy.phase = 'tell';
+  enemy.attack = attack;
+  enemy.attackCount++;
+  enemy.bearing = aim(pos, target.root.position);
+  enemy.timer = { acorn: 0.72, charge: enemy.boss ? 0.94 : 0.78, ring: 1.21, volley: 0.91 }[attack];
+  enemy.tellLength = enemy.timer;
+  if (attack === 'acorn') {
+    enemy.warning = fieldGraphic(new THREE.PlaneGeometry(1, 0.105).rotateX(-Math.PI / 2), 0xe18d4b, 0.4);
+    enemy.warning.scale.x = distance(pos, target.root.position) + 0.4;
+  } else if (attack === 'charge') {
+    const width = enemy.boss ? 2.05 : 1.22;
+    enemy.warning = fieldGraphic(new THREE.PlaneGeometry(1, width).rotateX(-Math.PI / 2), 0xd66347, 0.47);
+    enemy.warning.scale.x = enemy.boss ? 7.9 : 6.1;
+  } else {
+    enemy.warning = fieldGraphic(discGeometry(attack === 'ring' ? 3.7 : 1.55), 0xd66347, 0.32);
+  }
+  enemy.warning.rotation.y = enemy.bearing;
+  const offset = (attack === 'charge' || attack === 'acorn') ? 0.5 * enemy.warning.scale.x : 0;
+  enemy.warning.position.set(pos.x + Math.cos(enemy.bearing) * offset, 0.062, pos.z - Math.sin(enemy.bearing) * offset);
+}
+function launchShot(enemy, heading, speed, damage, royal = false) {
+  const root = new THREE.Group();
+  part(root, royal ? 'gem' : 'egg', royal ? 0xf08b53 : 0xc78845, 0, 0, 0,
+    royal ? 0.29 : 0.20, royal ? 0.28 : 0.23, royal ? 0.29 : 0.20, { shadow: false });
+  if (!royal) part(root, 'tube', 0x80543a, 0, 0.07, 0, 0.21, 0.065, 0.21, { shadow: false });
+  const pos = enemy.root.position;
+  root.position.set(pos.x + Math.cos(heading) * enemy.r, 0.38, pos.z - Math.sin(heading) * enemy.r);
+  scene.add(root);
+  shots.push({ root, heading, speed, damage, age: 0, life: royal ? 2.7 : 2.25 });
+}
+function fireAttack(enemy) {
+  const pos = enemy.root.position;
+  if (enemy.attack === 'charge') {
+    removeGraphic(enemy.warning);
+    enemy.warning = null;
+    enemy.phase = 'charge';
+    enemy.timer = enemy.boss ? 0.83 : 0.66;
+    enemy.dogHits = new Set();
+    return;
+  }
+  if (enemy.attack === 'acorn') {
+    launchShot(enemy, enemy.bearing, 6.3, 8);
+  } else if (enemy.attack === 'ring') {
+    ringAt(pos, 0xf48e57, 7.4, 0.43);
+    burst(pos, 0xffba70, 12);
+    for (const dog of party) {
+      if (distance(dog.root.position, pos) < 3.7 + dog.radius) damageDog(dog, 24, pos);
+    }
+  } else {
+    for (let i = 0; i < 9; i++) launchShot(enemy, enemy.bearing + i * TAU / 9, 5.1, 13, true);
+    ringAt(pos, 0xfbb06d, 3.7, 0.35);
+  }
+  exitAttack(enemy, enemy.boss ? 1.36 : 1.7 + Math.random() * 0.8);
+}
+
+function closestDog(enemy) {
+  const pos = enemy.root.position;
+  let target = active;
+  let range = Infinity;
+  for (const dog of party) {
+    if (dog.hp <= 0) continue;
+    const score = distance(pos, dog.root.position) * (dog === active ? 0.82 : dog.napTime > 0 ? 0.74 : 1.13);
+    if (score >= range) continue;
+    range = score;
+    target = dog;
+  }
+  return target;
+}
+function separateEnemy(enemy, dt) {
+  const pos = enemy.root.position;
+  for (const other of enemies) {
+    if (other === enemy || other.hp <= 0) continue;
+    const needed = (enemy.r + other.r) * 0.91;
+    const d = distance(pos, other.root.position);
+    if (d < needed && d > 0.004) stepActor(enemy, aim(other.root.position, pos), (needed - d) * 3.4, dt);
+  }
+}
+function updateEnemy(enemy, dt) {
+  const pos = enemy.root.position;
+  enemy.hitTimer = Math.max(0, enemy.hitTimer - dt);
+  enemy.weak = Math.max(0, enemy.weak - dt);
+  enemy.vulnerable = Math.max(0, enemy.vulnerable - dt);
+  enemy.distracted = Math.max(0, enemy.distracted - dt);
+  enemy.stun = Math.max(0, enemy.stun - dt);
+  if (enemy.weakMarker) {
+    enemy.weakMarker.visible = enemy.weak > 0;
+    enemy.weakMarker.rotation.y += dt * 4;
+    enemy.weakMarker.position.y = 0.72 + Math.sin(timePlayed * 8) * 0.07;
+  }
+  let moving = false;
+  if (enemy.stun <= 0) {
+    enemy.timer -= dt;
+    if (enemy.phase === 'tell') {
+      const progress = 1 - enemy.timer / enemy.tellLength;
+      enemy.warning.material.opacity = 0.24 + clamp(progress, 0, 1) * 0.33;
+      if (enemy.timer <= 0) fireAttack(enemy);
+    } else if (enemy.phase === 'charge') {
+      stepActor(enemy, enemy.bearing, enemy.boss ? 9.5 : 8.5, dt);
+      moving = true;
+      for (const dog of party) {
+        if (enemy.dogHits.has(dog) || distance(pos, dog.root.position) > enemy.r + dog.radius + 0.16) continue;
+        enemy.dogHits.add(dog);
+        damageDog(dog, enemy.boss ? 21 : 12, pos);
+      }
+      if (enemy.timer <= 0) exitAttack(enemy, enemy.boss ? 1.19 : 1.12 + Math.random() * 0.37);
+    } else {
+      const target = closestDog(enemy);
+      const range = distance(pos, target.root.position);
+      enemy.bearing = aim(pos, target.root.position);
+      if (enemy.distracted > 0) {
+        stepActor(enemy, enemy.bearing + Math.PI, enemy.pace * 0.55, dt);
+        moving = true;
+      } else if (enemy.type === 's') {
+        if (enemy.timer <= 0 && range < 6) windup(enemy, target, 'acorn');
+        else if (range > 3.7 || (range < 1.1 && enemy.timer > 0.4 && enemy.hitTimer <= 0)) {
+          stepActor(enemy, enemy.bearing + (range < 1.1 ? Math.PI : 0), enemy.pace, dt);
+          moving = true;
+        }
+      } else {
+        const attack = enemy.boss ? ['charge', 'ring', 'volley'][enemy.attackCount % 3] : 'charge';
+        const reach = attack === 'ring' ? 3.35 : attack === 'volley' ? 5.3 : 4.6;
+        if (enemy.timer <= 0 && range < reach) windup(enemy, target, attack);
+        else if (range > (enemy.boss ? 1.63 : 1.02)) {
+          stepActor(enemy, enemy.bearing, enemy.pace, dt);
+          moving = true;
+        }
+      }
+      separateEnemy(enemy, dt);
+    }
+  }
+  enemy.step += dt * (moving ? 15 : 5);
+  enemy.root.rotation.y = enemy.bearing;
+  enemy.pose.position.y = enemy.type === 's' ? Math.abs(Math.sin(enemy.step)) * (moving ? 0.14 : 0.025) : Math.sin(enemy.step) * 0.022;
+  enemy.pose.rotation.z = enemy.hitTimer * 1.35 + (enemy.stun > 0 ? 0.1 * Math.sin(timePlayed * 20) : 0);
+  if (enemy.tail) enemy.tail.rotation.x = Math.sin(enemy.step * 0.55) * 0.22;
+  if (enemy.brush) enemy.brush.rotation.y += dt * (moving ? 23 : 8);
+}
+
+function updateShots(dt) {
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const shot = shots[i];
+    shot.age += dt;
+    const pos = shot.root.position;
+    pos.x += Math.cos(shot.heading) * shot.speed * dt;
+    pos.z -= Math.sin(shot.heading) * shot.speed * dt;
+    pos.y = 0.34 + Math.sin(Math.min(1, shot.age / 0.68) * Math.PI) * 0.33;
+    shot.root.rotation.z += dt * 13;
+    let expired = shot.age > shot.life || Math.abs(pos.x) > YARD.x + 0.25 || Math.abs(pos.z) > YARD.z + 0.25;
+    for (const dog of party) {
+      if (expired || dog.hp <= 0 || dog.invulnerable > 0 || distance(pos, dog.root.position) > dog.radius + 0.21) continue;
+      const origin = { x: pos.x - Math.cos(shot.heading), z: pos.z + Math.sin(shot.heading) };
+      damageDog(dog, shot.damage, origin);
+      expired = true;
+    }
+    if (expired) {
+      shot.root.removeFromParent();
+      shots.splice(i, 1);
+    }
+  }
+}
+
+function updateTreats(dt) {
+  for (let i = treats.length - 1; i >= 0; i--) {
+    const treat = treats[i];
+    if (treat.hidden) continue;
+    const pos = treat.root.position;
+    treat.age += dt;
+    treat.life -= dt;
+    if (treat.life <= 0) {
+      treat.root.removeFromParent();
+      treats.splice(i, 1);
+      continue;
+    }
+    treat.biscuit.visible = treat.life > 2.5 || Math.sin(treat.age * 16) > -0.36;
+    treat.biscuit.position.y = 0.30 + 0.08 * Math.sin(treat.age * 3.3);
+    treat.biscuit.rotation.y += dt * 2;
+    const taker = party.find(dog => dog.hp > 0 && dog.hp < dog.maxHp && distance(pos, dog.root.position) < 0.69);
+    if (!taker) continue;
+    heal(taker, treat.value);
+    burst(pos, 0xe9f49e, 7, 0.28);
+    ringAt(pos, 0xf0eea4, 1.55, 0.45);
+    treat.root.removeFromParent();
+    treats.splice(i, 1);
+  }
+}
+function animateEffects(dt) {
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const effect = effects[i];
+    const left = Math.max(0, effect.remaining -= dt);
+    const { mesh, kind } = effect;
+    if (!left) {
+      if (kind === 'spark') mesh.removeFromParent();
+      else removeGraphic(mesh, kind !== 'cone');
+      effects.splice(i, 1);
+      continue;
+    }
+    if (kind === 'spark') {
+      mesh.position.x += effect.vx * dt;
+      mesh.position.z += effect.vz * dt;
+      mesh.position.y = Math.max(0.055, mesh.position.y + effect.vy * dt);
+      effect.vy -= 4.4 * dt;
+      mesh.rotation.z += dt * 6;
+      mesh.scale.setScalar(effect.size * Math.min(1, left * 5));
+    } else {
+      mesh.material.opacity = effect.opacity * Math.min(1, left * 2.8 / effect.life);
+      if (kind === 'ring') mesh.scale.setScalar(effect.radius * (0.31 + 0.69 * (1 - left / effect.life)));
+    }
+  }
+  for (let i = numbers.length - 1; i >= 0; i--) {
+    const item = numbers[i];
+    item.life -= dt;
+    if (item.life <= 0) {
+      item.node.remove();
+      numbers.splice(i, 1);
+    } else {
+      item.node.style.opacity = Math.min(1, item.life * 3.8);
+      item.position.y += dt * 0.82;
+      pin(item.node, item.position, item.position.y);
+    }
+  }
+}
+
+const ENTRY_POINTS = [[-7.1, -2.1], [2.4, -4.9], [6.65, -2.2], [7, 3.8], [-2.3, 4.9], [-7.2, 2.8], [-3.6, -4.7], [5.9, 4.15]];
+const CACHE_POINTS = [[-5.6, 2.7], [4.95, -3.64], [2.47, 4.72], [-3.23, -3.9]];
+function spawnGroup(types, order) {
+  let posIndex = (waveIndex * 2 + order * 3) % ENTRY_POINTS.length;
+  for (const type of types) {
+    const enemy = makeEnemy(type);
+    const point = type === 'b' ? [0.0, -4.23] : ENTRY_POINTS[posIndex++ % ENTRY_POINTS.length];
+    place(enemy, point[0], point[1]);
+    if (type !== 'b' && distance(enemy.root.position, active.root.position) < 1.9) {
+      const backup = ENTRY_POINTS[(posIndex + 3) % ENTRY_POINTS.length];
+      place(enemy, backup[0], backup[1]);
+    }
+    enemy.bearing = aim(enemy.root.position, active.root.position);
+    enemy.root.rotation.y = enemy.bearing;
+    ringAt(enemy.root.position, type === 'b' ? 0xffaf65 : 0xffe1a0, type === 'b' ? 4.1 : 1.9, 0.66);
+  }
+}
+
+function setTip(message, duration = 4.5) {
+  $('tip').textContent = message;
+  tipUntil = timePlayed + duration;
+}
+function showBanner(title, detail, duration = 2.5) {
+  const banner = $('banner');
+  banner.querySelector('strong').textContent = title;
+  banner.querySelector('small').textContent = detail;
+  banner.classList.add('shown');
+  bannerUntil = timePlayed + duration;
+}
+function nextWave() {
+  waveIndex++;
+  waveAge = 0;
+  groupIndex = 1;
+  breakTime = 0;
+  const wave = WAVES[waveIndex];
+  spawnGroup(wave.groups[0][1], 0);
+  addTreat(...CACHE_POINTS[waveIndex], true);
+  showBanner(wave.name, 'Wave ' + (waveIndex + 1) + ' of ' + WAVES.length);
+  setTip(wave.hint, 7);
+  syncHUD();
+}
+function updateWave(dt) {
+  const wave = WAVES[waveIndex];
+  waveAge += dt;
+  const next = wave.groups[groupIndex];
+  const king = waveIndex === WAVES.length - 1 && enemies.find(enemy => enemy.boss);
+  const royalReinforcements = king && king.hp / king.maxHp <= 1 - groupIndex / 3;
+  const finalPush = waveIndex === WAVES.length - 1 && !king;
+  if (next && (waveAge >= next[0] || royalReinforcements || (enemies.length === 0 && (finalPush || waveAge >= next[0] - 5)))) {
+    spawnGroup(next[1], groupIndex);
+    groupIndex++;
+  }
+  if (enemies.length || groupIndex < wave.groups.length) return;
+  if (waveIndex === WAVES.length - 1) {
+    endGame(true);
+    return;
+  }
+  if (breakTime === 0) {
+    showBanner('Yard clear', 'Grab a biscuit before the next wave.', 3.1);
+    const pos = active.root.position;
+    addTreat(clamp(pos.x + 1.25, -7.75, 7.75), clamp(pos.z - 0.8, -5.3, 5.3));
+    breakTime = 4.7;
+  } else {
+    breakTime -= dt;
+    if (breakTime <= 0) nextWave();
+  }
+}
+
+const actionButtons = [...document.querySelectorAll('.action')];
+const pips = WAVES.map(() => $('pips').appendChild(document.createElement('i')));
+const dogCards = DOGS.map((data, index) => {
+  const button = document.createElement('button');
+  button.className = 'dog panel';
+  button.style.setProperty('--dog', data.color);
+  button.innerHTML =
+    '<span class="crest" aria-hidden="true">' + data.name[0] + '</span>' +
+    '<strong>' + data.name + '</strong><kbd>' + (index + 1) + '</kbd>' +
+    '<span class="details"><span class="caption"><span>' + data.role +
+    '</span><span class="hp"></span></span><span class="bar"><i></i></span></span>';
+  button.addEventListener('click', () => {
+    if (mode === 'playing') setActive(party[index]);
+    button.blur();
+  });
+  $('party').append(button);
+  return button;
+});
+function setText(node, value) {
+  if (node.textContent !== value) node.textContent = value;
+}
+function syncHUD() {
+  if (!active || waveIndex < 0) return;
+  for (const [index, dog] of party.entries()) {
+    const card = dogCards[index];
+    card.setAttribute('aria-pressed', dog === active);
+    card.classList.toggle('critical', dog.hp / dog.maxHp < 0.36);
+    card.disabled = dog.hp <= 0;
+    setText(card.querySelector('.hp'), dog.hp <= 0 ? 'Down' : Math.ceil(dog.hp) + ' / ' + dog.maxHp);
+    card.querySelector('.bar i').style.transform = 'scaleX(' + dog.hp / dog.maxHp + ')';
+  }
+  for (const [index, button] of actionButtons.entries()) {
+    const move = active.moves[index];
+    const left = active.cooldowns[index];
+    setText(button.querySelector('b'), move.name);
+    setText(button.querySelector('small'), active.napTime > 0 ? 'Napping…' :
+      left > 0 ? (left >= 1 ? Math.ceil(left) + 's' : left.toFixed(1) + 's') : 'Ready');
+    button.querySelector('i').style.transform = 'scaleX(' + clamp(1 - left / move.cooldown, 0, 1) + ')';
+    button.title = move.detail;
+    button.setAttribute('aria-label', move.name + '. ' + move.detail);
+  }
+  for (const [index, pip] of pips.entries()) {
+    pip.className = index < waveIndex ? 'past' : index === waveIndex ? 'now' : '';
+  }
+  const wave = WAVES[waveIndex];
+  setText($('wave-label'), 'Wave ' + (waveIndex + 1) + ' of ' + WAVES.length);
+  setText($('wave-name'), wave.name);
+  const live = enemies.filter(enemy => enemy.hp > 0).length;
+  const status = breakTime > 0 ? 'Next wave in ' + Math.ceil(breakTime) + 's' :
+    live ? live + (live === 1 ? ' enemy in the yard' : ' enemies in the yard') :
+    groupIndex < wave.groups.length ? 'More enemies incoming' : 'Yard clear';
+  setText($('round-status'), status);
+  const boss = enemies.find(enemy => enemy.boss && enemy.hp > 0);
+  $('boss-hud').hidden = !boss;
+  if (boss) {
+    $('boss-hp').style.transform = 'scaleX(' + boss.hp / boss.maxHp + ')';
+    $('boss-hud').classList.toggle('exposed', boss.weak > 0);
+    setText($('boss-state'), boss.weak > 0 ? 'Weak point' : '');
+  }
+}
+function clearYard() {
+  for (const enemy of enemies) removeEnemy(enemy);
+  for (const shot of shots) shot.root.removeFromParent();
+  for (const treat of treats) treat.root.removeFromParent();
+  for (const { mesh, kind } of effects) {
+    if (kind === 'spark') mesh.removeFromParent();
+    else removeGraphic(mesh, kind !== 'cone');
+  }
+  for (const item of numbers) item.node.remove();
+  enemies.length = shots.length = treats.length = effects.length = numbers.length = 0;
+}
+function startGame() {
+  if (mode === 'playing' || mode === 'loading' || mode === 'error') return;
+  clearYard();
+  mode = 'playing';
+  waveIndex = -1;
+  timePlayed = 0;
+  defeated = 0;
+  uiCountdown = 0;
+  keys.clear();
+  for (const dog of party) {
+    dog.hp = dog.maxHp;
+    dog.root.position.set(dog.start[0], 0, dog.start[1]);
+    dog.heading = dog.face = 1.9;
+    dog.cooldowns.fill(0);
+    dog.invulnerable = dog.hitTimer = dog.dashTime = dog.napTime = dog.auraTime = dog.swing = dog.combo = 0;
+  }
+  active = party[0];
+  $('overlay').hidden = true;
+  $('hud').hidden = false;
+  $('start').blur();
+  nextWave();
+}
+function endGame(won) {
+  if (mode !== 'playing') return;
+  mode = won ? 'won' : 'lost';
+  keys.clear();
+  syncHUD();
+  $('banner').classList.remove('shown');
+  $('overlay').hidden = false;
+  $('overlay-tag').textContent = won ? 'Victory' : 'Pack down';
+  $('overlay-title').innerHTML = won ? 'Home <em>sweet home.</em>' : 'The pack needs <em>a break.</em>';
+  $('overlay-copy').textContent = won ?
+    'Roomba King and his army are out of the yard. The house is back where it belongs.' :
+    'All three dogs went down in ' + WAVES[waveIndex].name + '. Try swapping sooner to give a hurt dog room to recover.';
+  const seconds = Math.floor(timePlayed);
+  $('overlay-note').textContent = defeated + ' enemies defeated · ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  $('start').textContent = 'Play again';
+  $('start').focus();
+}
+
+function followCamera(dt) {
+  const focus = active?.root.position;
+  const goalX = mode === 'playing' ? focus.x * 0.34 : 0;
+  const goalZ = mode === 'playing' ? focus.z * 0.37 : 0;
+  const ease = 1 - Math.exp(-dt * 3.6);
+  look.x = THREE.MathUtils.lerp(look.x, goalX, ease);
+  look.z = THREE.MathUtils.lerp(look.z, goalZ, ease);
+  camera.position.copy(look).add(cameraOffset);
+  camera.lookAt(look.x, 0, look.z);
+  camera.updateMatrixWorld();
+}
+function resize() {
+  const aspect = innerWidth / innerHeight;
+  const height = Math.max(7.05, 9.2 / aspect);
+  camera.top = height;
+  camera.bottom = -height;
+  camera.left = -height * aspect;
+  camera.right = height * aspect;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', resize);
+resize();
+followCamera(1);
+
+const movement = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+const gameKeys = new Set([...movement, ' ', 'q', 'e', '1', '2', '3']);
+addEventListener('keydown', event => {
+  const key = event.key.toLowerCase();
+  if (mode !== 'playing') {
+    if (key === 'enter' && !event.repeat && event.target !== $('start') && !$('start').disabled) startGame();
+    return;
+  }
+  if (!gameKeys.has(key) || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (key === ' ' && event.target instanceof HTMLButtonElement) return;
+  event.preventDefault();
+  if ('123'.includes(key)) {
+    if (!event.repeat) setActive(party[Number(key) - 1]);
+  } else {
+    keys.add(key);
+    if (!event.repeat && key === 'q') useMove(active, 1);
+    if (!event.repeat && key === 'e') useMove(active, 2);
+  }
+});
+addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+for (const [index, button] of actionButtons.entries()) {
+  button.addEventListener('click', () => {
+    if (active) useMove(active, index);
+    button.blur();
+  });
+}
+$('start').addEventListener('click', startGame);
+
+function tick(dt) {
+  if (mode === 'playing') {
+    timePlayed += dt;
+    for (const dog of party) {
+      updateDog(dog, dt);
+      if (mode !== 'playing') break;
+    }
+    separatePack(dt);
+    for (const enemy of enemies) {
+      if (mode !== 'playing') break;
+      if (enemy.hp > 0) updateEnemy(enemy, dt);
+    }
+    if (mode === 'playing') {
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        if (enemies[i].hp <= 0) enemies.splice(i, 1);
+      }
+      updateShots(dt);
+      if (mode === 'playing') {
+        updateTreats(dt);
+        updateWave(dt);
+      }
+    }
+    if (timePlayed > bannerUntil) $('banner').classList.remove('shown');
+    if (tipUntil && timePlayed > tipUntil) {
+      tipUntil = 0;
+      $('tip').textContent = 'Pick up biscuits to heal.';
+    }
+    uiCountdown -= dt;
+    if (uiCountdown <= 0) {
+      uiCountdown = 0.09;
+      syncHUD();
+    }
+  } else if (mode === 'ready') {
+    for (const dog of party) animateDog(dog, 0, dt);
+  }
+  followCamera(dt);
+  animateEffects(dt);
+}
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  tick(Math.min(clock.getDelta(), 0.055));
+  for (const enemy of enemies) {
+    if (!enemy.bar || enemy.hp <= 0) continue;
+    pin(enemy.bar, enemy.root.position, enemy.type === 's' ? 1.06 : 0.89);
+    enemy.bar.hidden = false;
+    enemy.bar.firstElementChild.style.transform = 'scaleX(' + enemy.hp / enemy.maxHp + ')';
+  }
+  outlines.render(scene, camera);
+});
+
+Promise.all(DOGS.map(loadDog)).then(dogs => {
+  party.push(...dogs);
+  for (const dog of party) {
+    dog.root.position.set(dog.start[0], 0, dog.start[1]);
+    dog.heading = dog.face = -1.0;
+  }
+  active = party[0];
+  mode = 'ready';
+  $('start').disabled = false;
+  $('start').textContent = 'Defend the yard';
+}).catch(error => {
+  mode = 'error';
+  $('start').textContent = 'Could not load the pack';
+  $('overlay-copy').textContent = error.message;
+  $('overlay-note').textContent = 'Serve this page over HTTP from the doggos folder.';
+  console.error(error);
+});
+</script>
+</body>
+</html>

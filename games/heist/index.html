@@ -1,0 +1,1809 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Counter Surfers</title>
+<style>
+  :root { color-scheme: light; --ink: #382238; --muted: #76546b; --paper: #fff5df; --berry: #a22f49; --accent: #f3c455; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: #eebea5; color: var(--ink); font: 600 14px/1.35 system-ui, sans-serif; }
+  [hidden] { display: none !important; }
+  canvas { position: absolute; inset: 0; display: block; }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  button:focus-visible { outline: 3px solid #386e6a; outline-offset: 3px; }
+  #hud, #controls, #labels { position: absolute; inset: 0; pointer-events: none; }
+  .paper { background: var(--paper); border: 1px solid #784056; box-shadow: 0 3px 0 #78405650; }
+  #top { position: absolute; top: 20px; left: 24px; right: 24px; display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+  #brand { padding: 0 0 0 11px; border-left: 4px solid var(--berry); line-height: 1; text-shadow: 0 1px #fff1d8; }
+  #brand b { display: block; font: 900 clamp(19px, 2.6vw, 38px)/.98 Georgia, serif; letter-spacing: -.055em; }
+  #brand small { display: block; margin-top: 5px; font-size: 9px; font-weight: 900; letter-spacing: .18em; text-transform: uppercase; }
+  #metrics { display: flex; border-radius: 13px; text-align: center; overflow: hidden; }
+  #metrics > div { padding: 6px 13px; min-width: 68px; }
+  #metrics > div + div { border-left: 1px solid #e6cbb2; }
+  .caption { display: block; color: var(--muted); text-transform: uppercase; font-size: 9px; font-weight: 900; letter-spacing: .12em; }
+  #metrics strong { display: block; font-variant-numeric: tabular-nums; font-size: 20px; line-height: 1.1; }
+  #metrics strong.danger { color: var(--berry); }
+  #checklist { position: absolute; top: 91px; left: 24px; border-radius: 12px; padding: 10px 12px; width: 129px; }
+  #checklist ol { list-style: none; margin: 5px 0 0; padding: 0; }
+  #checklist li { font-size: 11px; line-height: 1.65; white-space: nowrap; }
+  #checklist li::before { display: inline-block; content: '○'; color: #8b6479; width: 16px; }
+  #checklist li.carry::before { content: '◆'; color: #bc633d; }
+  #checklist li.done::before { content: '✓'; color: #327364; font-weight: 900; }
+  #checklist li.done { color: #417368; }
+  #toast, #hint { position: absolute; left: 50%; transform: translateX(-50%); text-align: center; max-width: min(92vw, 620px); width: max-content; border-radius: 100px; padding: 7px 15px; }
+  #toast { top: 76px; color: #fff9ed; background: #79324c; box-shadow: 0 3px 0 #4e263f40; }
+  #hint { bottom: 108px; background: #fff5e5ef; border: 1px solid #78405670; font-size: 12px; }
+  #controls { display: flex; align-items: end; justify-content: space-between; padding: 18px 24px; gap: 12px; }
+  #pack { display: flex; gap: 5px; padding: 5px; border-radius: 13px; pointer-events: auto; }
+  .dog { border: 1px solid transparent; border-radius: 8px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 5px; background: transparent; padding: 5px 8px; text-align: left; min-width: 89px; }
+  .dog[aria-pressed="true"] { background: #f7d583; border-color: #975a48; }
+  .dog small { display: block; color: #644459; font-size: 9px; }
+  .dog b { display: block; font-size: 12px; }
+  #actions, #options { display: flex; gap: 9px; align-items: center; padding: 8px 10px; border-radius: 13px; white-space: nowrap; }
+  #actions span { font-size: 11px; }
+  #options { pointer-events: auto; }
+  #options button { min-width: 24px; padding: 1px 4px; border: 0; background: transparent; font-size: 14px; }
+  kbd { display: inline-block; text-align: center; min-width: 18px; padding: 1px 4px; color: #462c42; background: #fff8eb; border: 1px solid #b98983; border-bottom-width: 2px; border-radius: 4px; font: 800 10px/1.2 system-ui, sans-serif; vertical-align: 1px; }
+  .pin { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; }
+  .room { color: #fff6dc; background: #68405b; border-radius: 3px; padding: 2px 6px; font-size: 8px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; opacity: .88; }
+  .food { color: #492b15; background: #ffdd7e; border: 1px solid #9b6240; box-shadow: 0 1px 0 #9b62405c; border-radius: 7px 7px 7px 1px; font-size: 9px; padding: 2px 5px; }
+  .human { min-width: 44px; text-align: center; font-size: 10px; color: #5e324f; background: #fff5d9; border: 1px solid #926580; border-radius: 6px; padding: 1px 4px; }
+  .human[data-state="warn"] { background: #ffdc79; }
+  .human[data-state="chase"] { color: white; background: #b23955; border-color: #70263f; }
+  .human[data-state="calm"] { background: #d9e9ba; }
+  .human i { display: block; height: 2px; border-radius: 2px; background: #dd843f; transform-origin: left; }
+  .dog-pin { font-size: 9px; font-weight: 850; background: #fff2cc; padding: 1px 4px; border: 1px solid #925b64; border-radius: 4px; }
+  #overlay { position: absolute; inset: 0; display: grid; place-items: center end; padding: 24px clamp(18px, 5vw, 100px); background: linear-gradient(90deg, #57234110 36%, #57234155); }
+  .card { width: min(345px, 100%); max-height: 92vh; overflow: auto; position: relative; background: #fff3db; border: 2px solid #613a50; border-radius: 22px; box-shadow: 0 8px 0 #613a506a; padding: 23px; }
+  .card h1 { font: 900 clamp(36px, 5vw, 62px)/.87 Georgia, serif; margin: 7px 0 14px; letter-spacing: -.07em; color: #713049; }
+  .card p { margin: 0 0 12px; color: #62425b; font-size: 13px; }
+  #briefing { list-style: none; padding: 0; margin: 14px 0; border-top: 1px solid #dcb5a4; }
+  #briefing li { padding: 6px 0; font-size: 12px; border-bottom: 1px solid #dcb5a4; }
+  #briefing b { color: #80354d; }
+  #result { margin-bottom: 12px; padding: 8px 10px; border-radius: 8px; background: #f7d98d; font-size: 13px; }
+  #start { width: 100%; background: #a23652; color: #fff8e5; border: 1px solid #64283e; border-radius: 8px; padding: 10px 13px; box-shadow: 0 3px 0 #64283e; }
+  #start:disabled { opacity: .55; cursor: wait; }
+  @media (max-width: 945px) {
+    #controls { flex-wrap: wrap; justify-content: center; padding: 8px; gap: 5px; }
+    #actions { order: 1; }
+    #checklist { top: 73px; left: 12px; width: 104px; padding: 6px 8px; }
+    #top { top: 12px; left: 12px; right: 12px; }
+    #toast { top: 65px; }
+  }
+  @media (max-width: 560px) {
+    #metrics > div { padding: 5px 6px; min-width: 43px; }
+    #metrics strong { font-size: 15px; }
+    #top { gap: 5px; }
+    #checklist { top: 63px; }
+    #overlay { place-items: center; }
+    #actions { gap: 4px; padding: 5px 6px; }
+    .room { display: none; }
+  }
+</style>
+</head>
+<body>
+<main id="hud" aria-label="Heist status">
+  <header id="top">
+    <div id="brand"><b>Counter Surfers</b><small>The Thanksgiving heist</small></div>
+    <div id="metrics" class="paper">
+      <div><span class="caption">Guests in</span><strong id="timer">4:00</strong></div>
+      <div><span class="caption">Stashed</span><strong id="score">0/6</strong></div>
+      <div><span class="caption">Caught</span><strong id="catches">0/3</strong></div>
+    </div>
+  </header>
+  <section id="checklist" class="paper"><span class="caption">The haul</span><ol id="loot-list"></ol></section>
+  <div id="labels" aria-hidden="true"></div>
+  <div id="toast" role="status" hidden></div>
+  <div id="hint" hidden></div>
+</main>
+<div id="controls" hidden>
+  <nav id="pack" class="paper" aria-label="Pick a dog"></nav>
+  <div id="actions" class="paper" aria-label="Controls"></div>
+  <div id="options" class="paper">
+    <button id="mute" type="button" aria-label="Mute sound" title="Mute sound">♪</button>
+    <button id="pause" type="button" aria-label="Pause" title="Pause (Esc)">Ⅱ</button>
+  </div>
+</div>
+<div id="overlay">
+  <section class="card" aria-labelledby="title">
+    <span class="caption" id="eyebrow">Thanksgiving afternoon</span>
+    <h1 id="title">Counter<br>Surfers</h1>
+    <p id="intro">Swipe the feast and stash it in the fort under the stairs. The guests arrive in four minutes.</p>
+    <ul id="briefing">
+      <li><b>Winnie</b> hops up to snag the high dishes.</li>
+      <li><b>Gus</b> can tip the covered cart and lure humans away.</li>
+      <li><b>Flynn</b> charms Grandma into setting down her rolls.</li>
+    </ul>
+    <div id="result" hidden></div>
+    <button id="start" type="button" disabled>Loading the pack…</button>
+  </section>
+</div>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const $ = id => document.getElementById(id);
+const clamp = THREE.MathUtils.clamp;
+const lerp = THREE.MathUtils.lerp;
+const SIZE = { Flynn: 1, Winnie: 0.95, Gus: 1.15 };
+const WALK_SPEED = 0.34;
+const TIME_LIMIT = 240;
+const FORT = { x: 9.4, z: 5.8 };
+const BOUNDS = { left: -10.85, right: 10.85, back: -7.35, front: 7.35 };
+const DOGS = [
+  { name: 'Winnie', color: 0xffb748, speed: 4.4, start: [8.8, 4.6], role: 'Counter jumper' },
+  { name: 'Gus', color: 0x61c2cc, speed: 3.7, start: [10.05, 4.85], role: 'Distraction' },
+  { name: 'Flynn', color: 0x9cc16d, speed: 3.4, start: [9.75, 6.03], role: 'People charmer' }
+];
+const PALETTE = {
+  plum: 0x704761, dark: 0x46324e, trim: 0xffe2b5, wood: 0xad6248, walnut: 0x75475a,
+  cream: 0xffebcc, gold: 0xf2b34e, rust: 0xaf4962, green: 0x558468, mint: 0x96c4a8,
+  teal: 0x388784, rose: 0xe68b85, blue: 0x8dbacf
+};
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.domElement.setAttribute('aria-label', 'Cut-away Thanksgiving house');
+document.body.prepend(renderer.domElement);
+const effect = new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.16, 0.11, 0.09] });
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeebea5);
+const camera = new THREE.OrthographicCamera(-16, 16, 10, -10, 0.1, 100);
+const cameraFocus = new THREE.Vector3(0, 0, -0.25);
+const cameraOffset = new THREE.Vector3(10, 27, 27);
+scene.add(new THREE.HemisphereLight(0xfff3ea, 0x997886, 1.58));
+const sun = new THREE.DirectionalLight(0xffeed9, 1.75);
+sun.position.set(-11, 19, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.bias = -0.00032;
+sun.shadow.normalBias = 0.022;
+sun.shadow.radius = 3;
+Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 14, bottom: -14, near: 0.5, far: 46 });
+scene.add(sun, sun.target);
+
+// The playground's three-step ramp and face-material exceptions keep the GLBs consistent.
+const ramp = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
+ramp.needsUpdate = true;
+const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
+const hideOutline = material => {
+  material.userData.outlineParameters = { visible: false };
+  return material;
+};
+const materials = new Map();
+function matte(color, outline = true) {
+  const key = color + ':' + outline;
+  if (!materials.has(key)) materials.set(key, outline ? toon(color) : hideOutline(toon(color)));
+  return materials.get(key);
+}
+function flat(color, opacity = 1) {
+  return hideOutline(new THREE.MeshBasicMaterial({
+    color, opacity, transparent: opacity < 1, depthWrite: opacity === 1, side: THREE.DoubleSide
+  }));
+}
+const geo = {
+  box: new THREE.BoxGeometry(1, 1, 1),
+  ball: new THREE.SphereGeometry(0.5, 12, 8),
+  cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 16),
+  taper: new THREE.CylinderGeometry(0.38, 0.5, 1, 12),
+  cone: new THREE.ConeGeometry(0.5, 1, 7),
+  torus: new THREE.TorusGeometry(0.44, 0.075, 6, 20),
+  disc: new THREE.CircleGeometry(0.5, 28).rotateX(-Math.PI / 2),
+  ring: new THREE.RingGeometry(0.43, 0.5, 36).rotateX(-Math.PI / 2)
+};
+const architecture = new THREE.Group();
+scene.add(architecture);
+function part(parent, shape, color, x, y, z, w, h, d, options = {}) {
+  const mesh = new THREE.Mesh(geo[shape], matte(color, options.outline ?? true));
+  mesh.position.set(x, y, z);
+  mesh.scale.set(w, h, d);
+  mesh.castShadow = parent === architecture || options.shadow === true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+const box = (p, color, x, y, z, w, h, d, options) => part(p, 'box', color, x, y, z, w, h, d, options);
+const ball = (p, color, x, y, z, w, h, d, options) => part(p, 'ball', color, x, y, z, w, h, d, options);
+
+function batchArchitecture() {
+  const batches = new Map();
+  for (const mesh of architecture.children) {
+    mesh.updateMatrix();
+    if (!batches.has(mesh.material)) batches.set(mesh.material, []);
+    batches.get(mesh.material).push(mesh.geometry.clone().applyMatrix4(mesh.matrix));
+  }
+  architecture.clear();
+  for (const [material, parts] of batches) {
+    const mesh = new THREE.Mesh(mergeGeometries(parts), material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    architecture.add(mesh);
+    for (const geometry of parts) geometry.dispose();
+  }
+}
+
+const solids = [];
+const platforms = [];
+const doorways = [];
+const labels = [];
+function bounds(x, z, w, d) {
+  return { x, z, w, d, l: x - w / 2, r: x + w / 2, b: z - d / 2, f: z + d / 2 };
+}
+function solid(x, z, w, d, height, name) {
+  const rect = { ...bounds(x, z, w, d), height, name };
+  solids.push(rect);
+  return rect;
+}
+function platform(x, z, w, d, height, name) {
+  const rect = solid(x, z, w, d, height, name);
+  platforms.push(rect);
+  return rect;
+}
+function wall(x, z, w, d, height, color) {
+  solid(x, z, w, d, height > 0.8 ? 3 : height);
+  box(architecture, color, x, height / 2, z, w, height, d);
+  box(architecture, PALETTE.trim, x, height + 0.045, z, w + 0.04, 0.09, d + 0.04);
+  box(architecture, PALETTE.walnut, x, 0.10, z, w + 0.07, 0.13, d + 0.07);
+}
+function label(text, className, x, y, z) {
+  const element = document.createElement('div');
+  element.className = 'pin ' + className;
+  element.textContent = text;
+  $('labels').appendChild(element);
+  const item = { element, point: new THREE.Vector3(x, y, z) };
+  labels.push(item);
+  return item;
+}
+function trimDoor(x, z, acrossX, width) {
+  const a = acrossX ? width / 2 : 0;
+  const b = acrossX ? 0 : width / 2;
+  doorways.push({ x, z, width, acrossX });
+  box(architecture, PALETTE.walnut, x, 0.02, z, acrossX ? width : 0.32, 0.04, acrossX ? 0.32 : width);
+  for (const sign of [-1, 1]) {
+    box(architecture, PALETTE.trim, x + a * sign, 0.62, z + b * sign, 0.21, 1.24, 0.21);
+    box(architecture, PALETTE.gold, x + a * sign, 1.27, z + b * sign, 0.26, 0.11, 0.26);
+  }
+}
+function floor(x, z, w, d, color) {
+  box(architecture, color, x, -0.11, z, w, 0.22, d, { outline: false });
+}
+function planks(l, r, b, f, colors) {
+  const cols = Math.round((r - l) / 0.66);
+  const rows = Math.round((f - b) / 1.72);
+  const w = (r - l) / cols, d = (f - b) / rows;
+  for (let c = 0; c < cols; c++) {
+    for (let row = 0; row <= rows; row++) {
+      const start = Math.max(b, b + d * (row - (c % 2) * 0.5));
+      const end = Math.min(f, b + d * (row + 1 - (c % 2) * 0.5));
+      if (end <= start) continue;
+      box(architecture, colors[(c * 7 + row * 11 + c * row) % colors.length],
+        l + (c + 0.5) * w, 0.006, (start + end) / 2, w - 0.02, 0.013, end - start - 0.018, { outline: false });
+    }
+  }
+}
+function rug(x, z, w, d, edge, center, lining) {
+  const options = { outline: false };
+  box(architecture, edge, x, 0.022, z, w, 0.03, d, options);
+  box(architecture, lining, x, 0.037, z, w - 0.1, 0.014, d - 0.13, options);
+  box(architecture, center, x, 0.047, z, w - 0.24, 0.014, d - 0.28, options);
+  for (let i = -4; i <= 4; i++) {
+    for (const end of [-1, 1]) {
+      box(architecture, lining, x + i * w / 10, 0.022, z + end * (d / 2 + 0.07), 0.036, 0.025, 0.12, options);
+    }
+  }
+}
+function windowFrame(x, z, width) {
+  box(architecture, PALETTE.trim, x, 1.96, z, width + 0.28, 1.58, 0.21);
+  box(architecture, 0x9bcad6, x, 2.03, z + 0.13, width, 1.29, 0.055);
+  box(architecture, 0xffe6bc, x, 1.98, z + 0.172, width, 0.065, 0.05);
+  box(architecture, 0xffe6bc, x, 2.03, z + 0.172, 0.067, 1.29, 0.05);
+  for (const side of [-1, 1]) {
+    box(architecture, PALETTE.rust, x + side * width * 0.46, 2.08, z + 0.22, 0.22, 1.39, 0.10);
+  }
+  box(architecture, PALETTE.walnut, x, 2.83, z + 0.15, width + 0.52, 0.065, 0.065);
+  box(architecture, PALETTE.trim, x, 1.26, z + 0.19, width + 0.33, 0.10, 0.33);
+}
+function chair(x, z, angle) {
+  const p = PALETTE;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const chairPart = (color, u, y, v, w, h, d) => {
+    const mesh = box(architecture, color, x + u * c + v * s, y, z - u * s + v * c, w, h, d);
+    mesh.rotation.y = angle;
+  };
+  const seat = platform(x, z, 0.81, 0.79, 0.55, 'chair');
+  chairPart(p.wood, 0, 0.47, 0, 0.81, 0.14, 0.79);
+  chairPart(p.rust, 0, 0.55, 0, 0.66, 0.075, 0.62);
+  for (const u of [-0.29, 0.29]) {
+    for (const v of [-0.28, 0.28]) chairPart(p.wood, u, 0.24, v, 0.105, 0.48, 0.105);
+    chairPart(p.wood, u, 0.81, 0.32, 0.10, 0.65, 0.10);
+  }
+  chairPart(p.wood, 0, 1.06, 0.33, 0.79, 0.16, 0.12);
+  chairPart(p.wood, 0, 0.81, 0.33, 0.52, 0.10, 0.09);
+  return seat;
+}
+function plant(x, z) {
+  solid(x, z, 0.66, 0.66, 0.8);
+  part(architecture, 'taper', PALETTE.rust, x, 0.26, z, 0.62, 0.52, 0.62).rotation.x = Math.PI;
+  part(architecture, 'cyl', PALETTE.gold, x, 0.52, z, 0.68, 0.12, 0.68);
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4;
+    const leaf = ball(architecture, i % 2 ? PALETTE.green : PALETTE.mint,
+      x + Math.cos(a) * 0.22, 0.82 + i % 3 * 0.15, z + Math.sin(a) * 0.22, 0.24, 0.64, 0.24);
+    leaf.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.57);
+  }
+}
+function pumpkin(x, y, z, size) {
+  for (let i = 0; i < 7; i++) {
+    const a = i * Math.PI * 2 / 7;
+    ball(architecture, i % 2 ? 0xe87743 : 0xf5944c,
+      x + Math.cos(a) * size * 0.18, y + size * 0.27, z + Math.sin(a) * size * 0.18, size * 0.68, size * 0.59, size * 0.68);
+  }
+  part(architecture, 'cyl', PALETTE.green, x, y + size * 0.62, z, size * 0.14, size * 0.2, size * 0.14).rotation.z = 0.24;
+}
+
+const p = PALETTE;
+floor(0, 0, 22.3, 15.28, p.walnut);
+box(architecture, p.walnut, 0, -0.45, 0, 22.6, 0.69, 15.6);
+box(architecture, p.rose, 0, -0.68, 0, 22.75, 0.13, 15.75);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160).rotateX(-Math.PI / 2), matte(0xeebea5, false));
+ground.position.y = -0.81;
+ground.receiveShadow = true;
+scene.add(ground);
+planks(-3.05, 4.15, -7.54, 1.72, [0xe9aa76, 0xe1a078, 0xf0b986, 0xeab286]);
+planks(4.15, 11.05, -7.54, 1.72, [0xebac83, 0xe4a480, 0xedb589, 0xe3a57b]);
+planks(-11.04, 11.04, 1.72, 7.53, [0xefc9a1, 0xf5cfaa, 0xe9bd96, 0xf1c19c]);
+for (let ix = 0; ix < 13; ix++) {
+  for (let iz = 0; iz < 15; iz++) {
+    const w = 7.93 / 13, d = 9.23 / 15;
+    box(architecture, (ix + iz) % 2 ? 0xb1cbae : 0xd9e2ba, -11.03 + (ix + 0.5) * w, 0.011,
+      -7.53 + (iz + 0.5) * d, w - 0.018, 0.022, d - 0.018, { outline: false });
+  }
+}
+wall(0, -7.45, 22.26, 0.18, 2.73, 0xcd8f98);
+wall(-10.98, 0.02, 0.19, 14.93, 1.05, 0x89aa9c);
+wall(10.98, 0.02, 0.19, 14.93, 0.52, 0xdf9e96);
+wall(0, 7.45, 22.25, 0.18, 0.26, 0xe7b29c);
+windowFrame(-7.44, -7.45, 2.5);
+windowFrame(0.53, -7.45, 2.15);
+windowFrame(7.98, -7.45, 2.5);
+function partitionX(z, l, r, openingL, openingR, color) {
+  wall((l + openingL) / 2, z, openingL - l, 0.18, 0.8, color);
+  wall((openingR + r) / 2, z, r - openingR, 0.18, 0.8, color);
+  trimDoor((openingL + openingR) / 2, z, true, openingR - openingL);
+}
+function partitionZ(x, b, f, openingB, openingF, color) {
+  wall(x, (b + openingB) / 2, 0.18, openingB - b, 0.8, color);
+  wall(x, (openingF + f) / 2, 0.18, f - openingF, 0.8, color);
+  trimDoor(x, (openingB + openingF) / 2, false, openingF - openingB);
+}
+partitionZ(-3.05, -7.45, 1.72, -4.45, -2.27, 0xb599a5);
+partitionZ(4.15, -7.45, 1.72, -4.55, -2.20, 0xbc91a0);
+partitionX(1.72, -10.98, -3.05, -7.55, -5.17, 0x9eada4);
+partitionX(1.72, -3.05, 4.15, -1.47, 0.96, 0xbc91a0);
+partitionX(1.72, 4.15, 10.98, 6.58, 8.86, 0xd9a49f);
+
+const counter = platform(-7.7, -6.06, 5.29, 1.52, 1.37, 'kitchen counter');
+box(architecture, 0x618d79, -7.7, 0.65, -6.06, 5.12, 1.30, 1.4);
+box(architecture, p.cream, counter.x, 1.30, counter.z, counter.w, 0.14, counter.d);
+for (let i = 0; i < 5; i++) {
+  const x = -9.73 + i * 1.01;
+  box(architecture, i % 2 ? p.mint : 0x8cb49a, x, 0.66, -5.34, 0.87, 0.97, 0.065);
+  box(architecture, p.gold, x, 0.95, -5.28, 0.27, 0.06, 0.06);
+}
+solid(-10.06, -2.63, 1.47, 2.62, 1.4);
+box(architecture, 0x719d84, -10.06, 0.64, -2.63, 1.39, 1.28, 2.52);
+box(architecture, p.cream, -10.06, 1.3, -2.63, 1.47, 0.14, 2.62);
+for (const z of [-2.99, -2.31]) part(architecture, 'cyl', p.walnut, -9.94, 1.39, z, 0.44, 0.05, 0.44);
+solid(-4.18, -6.23, 1.28, 1.39, 2.2);
+box(architecture, p.rose, -4.18, 1.10, -6.23, 1.28, 2.2, 1.39);
+box(architecture, 0xf9b0a2, -4.18, 0.67, -5.51, 1.10, 1.18, 0.12);
+box(architecture, 0xf9b0a2, -4.18, 1.79, -5.51, 1.10, 0.66, 0.12);
+box(architecture, p.cream, -4.52, 1.00, -5.40, 0.07, 0.28, 0.08);
+box(architecture, p.cream, -4.52, 1.70, -5.40, 0.07, 0.28, 0.08);
+chair(-6.53, -4.73, Math.PI);
+rug(-6.65, -2.42, 2.68, 1.2, p.teal, 0x7eb5a1, p.cream);
+pumpkin(-7.48, 1.38, -6.19, 0.57);
+part(architecture, 'cyl', 0xb2c5be, -5.71, 1.40, -6.06, 0.57, 0.065, 0.73);
+part(architecture, 'cyl', p.walnut, -5.94, 1.57, -6.24, 0.08, 0.36, 0.08);
+box(architecture, p.walnut, -5.83, 1.74, -6.24, 0.28, 0.06, 0.07);
+
+rug(0.53, -4.48, 4.97, 4.60, p.rust, 0xe29d91, p.trim);
+const table = platform(0.53, -4.66, 3.1, 1.7, 1.20, 'dining table');
+box(architecture, p.wood, table.x, 1.10, table.z, table.w, 0.20, table.d);
+box(architecture, p.rust, table.x, 1.218, table.z, 0.72, 0.04, 1.77);
+for (const dx of [-1.29, 1.29]) {
+  for (const dz of [-0.63, 0.63]) box(architecture, p.wood, table.x + dx, 0.53, table.z + dz, 0.17, 1.07, 0.17);
+}
+for (const x of [-0.57, 1.58]) {
+  for (const z of [-5.19, -4.1]) {
+    part(architecture, 'cyl', p.cream, x, 1.239, z, 0.46, 0.055, 0.46);
+    part(architecture, 'cyl', p.rose, x + 0.34, 1.27, z, 0.10, 0.13, 0.10);
+    box(architecture, p.gold, x - 0.30, 1.239, z, 0.035, 0.032, 0.30);
+  }
+}
+pumpkin(0.23, 1.25, -4.93, 0.47);
+pumpkin(0.72, 1.25, -4.96, 0.30);
+chair(-0.56, -5.96, Math.PI);
+chair(1.62, -5.96, Math.PI);
+chair(-0.56, -3.46, 0);
+chair(1.62, -3.46, 0);
+plant(3.37, -6.66);
+
+rug(7.40, -4.61, 4.57, 3.12, p.teal, 0x8fc0ae, p.cream);
+solid(7.63, -6.42, 3.57, 1.38, 1.42);
+box(architecture, p.teal, 7.63, 0.35, -6.42, 3.57, 0.61, 1.38);
+box(architecture, p.teal, 7.63, 0.97, -6.98, 3.57, 0.98, 0.34);
+for (const x of [6.04, 9.22]) box(architecture, p.teal, x, 0.70, -6.43, 0.38, 0.69, 1.29);
+for (const x of [6.87, 8.37]) box(architecture, 0x68af9d, x, 0.70, -6.31, 1.37, 0.20, 0.90);
+box(architecture, p.gold, 6.62, 1.06, -6.65, 0.49, 0.50, 0.25).rotation.z = 0.22;
+box(architecture, p.rose, 8.68, 1.10, -6.63, 0.51, 0.52, 0.25).rotation.z = -0.15;
+const coffee = platform(7.56, -4.66, 1.96, 0.98, 0.59, 'coffee table');
+box(architecture, p.wood, coffee.x, 0.52, coffee.z, coffee.w, 0.14, coffee.d);
+for (const dx of [-0.73, 0.73]) {
+  for (const dz of [-0.31, 0.31]) box(architecture, p.walnut, coffee.x + dx, 0.26, coffee.z + dz, 0.14, 0.52, 0.14);
+}
+box(architecture, p.cream, 7.85, 0.62, -4.69, 0.48, 0.07, 0.32).rotation.y = 0.16;
+plant(10.28, -6.62);
+solid(10.16, -0.71, 0.99, 1.42, 0.77);
+box(architecture, p.wood, 10.16, 0.36, -0.71, 0.99, 0.72, 1.42);
+box(architecture, p.trim, 10.16, 0.75, -0.71, 1.04, 0.09, 1.5);
+pumpkin(10.22, 0.82, -0.68, 0.56);
+
+rug(-7.67, 5.34, 5.12, 1.35, p.rust, 0xcd7f83, p.trim);
+rug(-1.32, 5.34, 5.12, 1.35, p.rust, 0xcd7f83, p.trim);
+rug(4.35, 5.34, 4.03, 1.35, p.rust, 0xcd7f83, p.trim);
+plant(-10.18, 3.01);
+pumpkin(-10.25, 0.09, 6.67, 0.74);
+pumpkin(-9.61, 0.09, 6.90, 0.47);
+const bed = { x: 9.8, z: 6.68 };
+rug(FORT.x, 5.91, 2.99, 2.82, p.teal, 0x98bb9d, p.trim);
+part(architecture, 'cyl', p.rust, bed.x, 0.14, bed.z, 1.35, 0.27, 0.87);
+part(architecture, 'cyl', p.rose, bed.x, 0.28, bed.z, 1.11, 0.12, 0.65);
+ball(architecture, p.trim, 8.44, 0.15, 6.36, 0.48, 0.25, 0.23);
+for (const offset of [-0.19, 0.19]) {
+  for (const z of [6.25, 6.46]) ball(architecture, p.trim, 8.44 + offset, 0.16, z, 0.23, 0.25, 0.23);
+}
+solid(9.44, 7.19, 2.55, 0.37, 1.9);
+for (let i = 0; i < 7; i++) {
+  box(architecture, p.wood, 8.38 + i * 0.36, 0.14 * (i + 1), 7.18, 0.36, 0.28 * (i + 1), 0.42);
+  box(architecture, p.trim, 8.38 + i * 0.36, 0.28 * (i + 1), 7.15, 0.39, 0.085, 0.53);
+  box(architecture, p.walnut, 8.38 + i * 0.36, 0.28 * (i + 1) + 0.35, 7.38, 0.06, 0.66, 0.07);
+}
+box(architecture, p.walnut, 9.45, 1.49, 7.38, 2.82, 0.09, 0.12).rotation.z = 0.65;
+box(architecture, p.trim, 10.57, 0.54, 6.84, 0.14, 1.11, 0.14);
+box(architecture, p.trim, 8.13, 0.46, 6.84, 0.14, 0.95, 0.14);
+box(architecture, p.teal, 9.35, 1.04, 6.84, 2.58, 0.23, 0.15);
+
+label('Kitchen', 'room', -9.96, 0.18, 1.18);
+label('Dining room', 'room', 2.73, 0.13, 1.23);
+label('Living room', 'room', 9.52, 0.11, 1.22);
+label('Hallway', 'room', -1.35, 0.13, 6.64);
+label('Doggy fort', 'room', 9.35, 1.19, 6.76);
+batchArchitecture();
+
+// A projected blob gives the moving characters a soft contact shadow without redrawing the sun map.
+const shadowCanvas = document.createElement('canvas');
+shadowCanvas.width = shadowCanvas.height = 64;
+const shadowContext = shadowCanvas.getContext('2d');
+const gradient = shadowContext.createRadialGradient(32, 32, 3, 32, 32, 31);
+gradient.addColorStop(0, '#3b26416b');
+gradient.addColorStop(0.62, '#3b264139');
+gradient.addColorStop(1, '#3b264100');
+shadowContext.fillStyle = gradient;
+shadowContext.fillRect(0, 0, 64, 64);
+const shadowMaterial = hideOutline(new THREE.MeshBasicMaterial({
+  map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false
+}));
+const shadowGeometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+function shadow(parent, size) {
+  const mesh = new THREE.Mesh(shadowGeometry, shadowMaterial);
+  mesh.position.y = 0.065;
+  mesh.scale.set(size, 1, size * 0.72);
+  parent.add(mesh);
+  return mesh;
+}
+
+function groupAt(x, y, z) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  scene.add(group);
+  return group;
+}
+const cart = { x: 2.90, z: -1.44, tipped: false, root: groupAt(2.90, 0, -1.44) };
+cart.upright = { ...bounds(cart.x, cart.z, 1.12, 0.80), height: 0.92 };
+cart.fallen = { ...bounds(cart.x + 0.59, cart.z + 0.07, 1.06, 1.31), height: 0.54 };
+for (const y of [0.23, 0.78]) box(cart.root, p.wood, 0, y, 0, 1.10, 0.105, 0.77);
+for (const x of [-0.46, 0.46]) {
+  for (const z of [-0.31, 0.31]) {
+    box(cart.root, p.walnut, x, 0.46, z, 0.073, 0.68, 0.073);
+    part(cart.root, 'cyl', p.dark, x, 0.11, z, 0.18, 0.08, 0.18).rotation.z = Math.PI / 2;
+  }
+}
+ball(cart.root, 0xa7c8cc, 0, 0.926, 0, 0.74, 0.38, 0.61);
+ball(cart.root, p.gold, 0, 1.15, 0, 0.13, 0.13, 0.13);
+
+function plated(group, size) {
+  part(group, 'cyl', p.cream, 0, 0.035, 0, size, 0.07, size);
+}
+const LOOT = [
+  { id: 'rolls', name: 'Dinner rolls', home: 'basket', points: 10, x: 0, z: 0 },
+  { id: 'butter', name: 'Butter', home: counter, points: 10, x: -6.38, z: -5.94 },
+  { id: 'pie', name: 'Pumpkin pie', home: table, points: 15, x: 0.54, z: -4.15 },
+  { id: 'cheese', name: 'Cheese board', home: 'cart', points: 15, x: 2.23, z: -1.71 },
+  { id: 'cranberry', name: 'Cranberry sauce', home: coffee, points: 10, x: 7.06, z: -4.60 },
+  { id: 'turkey', name: 'Roast turkey', home: counter, points: 40, x: -9.03, z: -5.93 }
+];
+function makeLoot(item) {
+  const mesh = groupAt(item.x, 0, item.z);
+  if (item.id === 'rolls') {
+    part(mesh, 'taper', p.wood, 0, 0.103, 0, 0.70, 0.20, 0.59).rotation.x = Math.PI;
+    for (const [x, z] of [[-0.17, 0.08], [0.16, 0.08], [0, -0.15]]) {
+      ball(mesh, 0xf5b958, x, 0.22, z, 0.30, 0.23, 0.28);
+      box(mesh, 0xffd88c, x, 0.326, z, 0.12, 0.017, 0.023).rotation.y = 0.65;
+    }
+  } else if (item.id === 'butter') {
+    plated(mesh, 0.53);
+    box(mesh, 0xffd655, 0, 0.164, 0, 0.32, 0.19, 0.26);
+    box(mesh, 0xffe686, -0.10, 0.267, 0, 0.08, 0.018, 0.27);
+  } else if (item.id === 'pie') {
+    plated(mesh, 0.76);
+    part(mesh, 'taper', 0xeaa13e, 0, 0.13, 0, 0.68, 0.14, 0.68).rotation.x = Math.PI;
+    part(mesh, 'cyl', 0xd26440, 0, 0.211, 0, 0.54, 0.04, 0.54);
+    for (let i = 0; i < 4; i++) ball(mesh, p.cream, 0, 0.246 + i * 0.031, 0, 0.15 - i * 0.028, 0.067, 0.15 - i * 0.028);
+  } else if (item.id === 'cheese') {
+    box(mesh, p.wood, 0, 0.045, 0, 0.67, 0.09, 0.52);
+    for (const x of [-0.16, 0.14]) {
+      part(mesh, 'cyl', x < 0 ? p.gold : 0xffdf8a, x, 0.16, -0.06, 0.24, 0.14, 0.24);
+      ball(mesh, p.rust, x, 0.133, 0.16, 0.13, 0.115, 0.125);
+    }
+  } else if (item.id === 'cranberry') {
+    part(mesh, 'taper', p.cream, 0, 0.11, 0, 0.53, 0.21, 0.53).rotation.x = Math.PI;
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2.4;
+      ball(mesh, i % 2 ? p.rust : 0xbd3755, Math.cos(a) * 0.13, 0.22 + i % 3 * 0.024,
+        Math.sin(a) * 0.13, 0.19, 0.15, 0.19);
+    }
+  } else {
+    plated(mesh, 1.22);
+    ball(mesh, 0xbc5c36, 0, 0.32, 0, 0.74, 0.53, 0.79);
+    ball(mesh, 0xe29048, 0, 0.47, -0.05, 0.60, 0.30, 0.62);
+    for (const sign of [-1, 1]) {
+      const drum = ball(mesh, 0xd17a3c, sign * 0.35, 0.26, 0.22, 0.41, 0.31, 0.52);
+      drum.rotation.y = sign * -0.55;
+      ball(mesh, p.cream, sign * 0.53, 0.19, 0.36, 0.17, 0.15, 0.18);
+      ball(mesh, p.green, sign * 0.44, 0.08, -0.21, 0.32, 0.09, 0.21);
+    }
+  }
+  const list = document.createElement('li');
+  list.textContent = item.name;
+  $('loot-list').appendChild(list);
+  return { ...item, mesh, list, mark: label(item.name, 'food', item.x, 0, item.z), carriers: [] };
+}
+const loot = LOOT.map(makeLoot);
+const rolls = loot[0], cheese = loot[3], turkey = loot[5];
+
+const PATROLS = [
+  { name: 'Grandma', color: 0xb379a0, skin: 0xefb299, hair: 0xe8d9d3, scale: 1.02, speed: 1.65, range: 4.72,
+    route: [[-5.08, -3.43], [-8.65, -4.67], [-8.43, -0.70], [-6.27, 0.45], [-5.08, -3.43], [-1.93, -3.42], [-1.89, -2.11], [-1.93, -3.42]] },
+  { name: 'Dad', color: 0x5e8bac, skin: 0xc98768, hair: 0x603f49, scale: 1.12, speed: 1.91, range: 4.32,
+    route: [[0.25, 4.42], [-4.7, 4.39], [-2.48, 3.26], [-0.22, 2.91], [-0.18, -1.39], [1.36, -1.82], [3.71, -3.33], [5.55, -3.38], [7.72, -0.84], [7.72, 3.35], [5.93, 4.55]] },
+  { name: 'Toddler', color: 0xffaa49, skin: 0xf9c09d, hair: 0xad6545, scale: 0.72, speed: 1.48, range: 3.68,
+    route: [[5.80, -2.35], [7.30, -1.19], [9.63, -2.88], [9.73, -5.37], [8.84, -5.43], [5.48, -5.42], [5.51, -3.35], [3.57, -3.32], [2.94, -2.72], [3.57, -3.32]] }
+];
+
+const CONE_RAYS = 26;
+const CONE_HALF = 0.59;
+function makeHuman(data, index) {
+  const [x, z] = data.route[0];
+  const root = groupAt(x, 0, z);
+  shadow(root, 1.48 * data.scale);
+  const pose = new THREE.Group();
+  pose.scale.setScalar(data.scale);
+  root.add(pose);
+  const clothes = data.color;
+  const skin = data.skin;
+  const grandma = index === 0, dad = index === 1;
+  const trousers = grandma ? 0x946d9b : dad ? 0x565169 : 0x749bbb;
+  const width = dad ? 0.67 : 0.58;
+  part(pose, 'taper', clothes, 0, 0.83, 0, width, 0.66, 0.49).rotation.z = dad ? Math.PI : 0;
+  if (grandma) {
+    part(pose, 'taper', 0xffe4b6, 0.02, 0.70, 0.22, 0.38, 0.46, 0.13);
+    ball(pose, p.rose, 0, 0.988, 0.26, 0.13, 0.11, 0.055);
+  } else {
+    box(pose, dad ? 0xa7cada : 0xfef0bf, 0, 0.92, 0.22, 0.28, 0.14, 0.04);
+    if (!dad) box(pose, 0x749bbb, 0, 0.74, 0.23, 0.33, 0.26, 0.07);
+  }
+  const feet = [];
+  for (const sign of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sign * 0.16, 0.59, 0);
+    pose.add(leg);
+    box(leg, trousers, 0, -0.265, 0, 0.19, 0.48, 0.20);
+    ball(leg, p.dark, 0, -0.49, 0.073, 0.21, 0.15, 0.34);
+    feet.push(leg);
+    const arm = ball(pose, clothes, sign * (width * 0.56), 0.96, 0.01, 0.19, 0.30, 0.23);
+    arm.rotation.z = -sign * 0.19;
+    if (dad && sign === 1) {
+      ball(pose, skin, 0.34, 1.13, 0.21, 0.14, 0.33, 0.14).rotation.z = -0.38;
+      box(pose, p.dark, 0.32, 1.38, 0.20, 0.075, 0.27, 0.12).rotation.z = 0.19;
+    } else {
+      ball(pose, skin, sign * (width * 0.69), 0.75, 0.055, 0.16, 0.27, 0.16).rotation.z = sign * 0.15;
+    }
+  }
+  ball(pose, skin, 0, 1.35, 0.032, 0.56, 0.56, 0.53);
+  ball(pose, data.hair, 0, 1.51, -0.035, 0.56, 0.34, 0.53);
+  if (grandma) ball(pose, data.hair, 0, 1.67, -0.20, 0.31, 0.29, 0.28);
+  if (!grandma && !dad) ball(pose, data.hair, -0.096, 1.65, 0.055, 0.20, 0.22, 0.15).rotation.z = 0.65;
+  for (const sign of [-1, 1]) {
+    const eyeX = sign * 0.11;
+    ball(pose, p.dark, eyeX, 1.386, 0.281, 0.038, 0.055, 0.023);
+    ball(pose, 0xe99283, sign * 0.164, 1.299, 0.263, 0.075, 0.041, 0.032);
+    if (grandma) part(pose, 'torus', p.walnut, eyeX, 1.38, 0.286, 0.16, 0.13, 0.11);
+  }
+  ball(pose, skin, 0, 1.32, 0.312, 0.072, 0.070, 0.079);
+
+  const coneGeo = new THREE.BufferGeometry();
+  coneGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((CONE_RAYS + 2) * 3), 3));
+  const triangles = [];
+  for (let i = 1; i <= CONE_RAYS; i++) triangles.push(0, i, i + 1);
+  coneGeo.setIndex(triangles);
+  const cone = new THREE.Mesh(coneGeo, flat(0xfbf38b, 0.29));
+  cone.frustumCulled = false;
+  const edge = new THREE.LineLoop(coneGeo.clone(), new THREE.LineBasicMaterial({ color: 0xffe184, transparent: true, opacity: 0.76 }));
+  edge.geometry.setIndex(null);
+  edge.geometry.setAttribute('position', coneGeo.attributes.position);
+  edge.frustumCulled = false;
+  scene.add(cone, edge);
+  const name = label(data.name, 'human', x, 1.90 * data.scale, z);
+  const nameText = document.createElement('span'), bar = document.createElement('i');
+  name.element.replaceChildren(nameText, bar);
+  return { ...data, root, pose, feet, cone, edge, nameTag: name, nameText, bar, radius: 0.30 * data.scale };
+}
+const humans = PATROLS.map(makeHuman);
+const grandma = humans[0];
+
+const dogs = [];
+async function loadDog(data, index) {
+  const path = '../../models/' + data.name + '/Cartoon/anime/' + data.name + 'Anime.glb';
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(data.name + ' model returned HTTP ' + response.status);
+  const gltf = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
+  const model = gltf.scene;
+  model.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    const source = mesh.material;
+    const material = source.name === 'Eye shine' ?
+      new THREE.MeshBasicMaterial({ color: 0xffffff }) : toon(source.color, { map: source.map || null });
+    if (['Eye shine', 'Ink line', 'Eye', 'Nose', 'Haw'].includes(source.name) || source.name.startsWith('Eyelid')) {
+      hideOutline(material);
+    }
+    material.name = source.name;
+    mesh.material = material;
+    mesh.frustumCulled = false;
+  });
+  const root = groupAt(data.start[0], 0, data.start[1]);
+  const pose = new THREE.Group();
+  root.add(pose);
+  pose.add(model);
+  const shade = shadow(root, 1.43 * SIZE[data.name]);
+  const ring = new THREE.Mesh(geo.ring, flat(data.color, 0.91));
+  ring.scale.setScalar(1.27 * SIZE[data.name]);
+  ring.position.y = 0.078;
+  root.add(ring);
+  const marker = label(data.name, 'dog-pin', data.start[0], 0.95, data.start[1]);
+  marker.element.style.borderColor = '#' + data.color.toString(16).padStart(6, '0');
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = Object.fromEntries(gltf.animations.map(clip => [clip.name, mixer.clipAction(clip)]));
+  actions.Idle.play().time = index * 0.26;
+  const dog = { ...data, index, root, pose, shade, ring, marker, mixer, actions, current: actions.Idle,
+    radius: 0.35 * SIZE[data.name], walkSpeed: WALK_SPEED * SIZE[data.name] };
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'dog';
+  button.innerHTML = '<kbd>' + (index + 1) + '</kbd><span><b>' + data.name + '</b><small>' + data.role + '</small></span>';
+  button.addEventListener('click', () => selectDog(index));
+  dog.button = button;
+  return dog;
+}
+
+const keys = new Set();
+const puddles = [];
+const pulses = [];
+let active, audio;
+let mode = 'loading';
+let muted = false;
+let elapsed = 0, caught = 0, alarms = 0, score = 0;
+let toastUntil = 0, uiDelay = 0, coneDelay = 0, navVersion = 0;
+let renderDirty = true;
+
+function say(text, seconds = 3) {
+  $('toast').textContent = text;
+  $('toast').hidden = false;
+  toastUntil = elapsed + seconds;
+}
+function sound(kind) {
+  if (muted || !audio || audio.state !== 'running') return;
+  const motifs = {
+    loot: [523, 698], stash: [523, 659, 784], hop: [330, 490], bay: [167, 124],
+    knock: [122, 75], slip: [530, 300, 150], eyes: [659, 784, 988], warn: [440, 330, 262],
+    catch: [370, 277, 185], win: [523, 659, 784, 1047], lose: [440, 350, 262]
+  };
+  motifs[kind].forEach((frequency, i) => {
+    const start = audio.currentTime + i * 0.098;
+    const osc = audio.createOscillator(), gain = audio.createGain();
+    osc.type = kind === 'bay' || kind === 'knock' ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(0.075, start + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.15);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(start);
+    osc.stop(start + 0.16);
+  });
+}
+function unlockSound() {
+  if (muted || !window.AudioContext) return;
+  audio ??= new AudioContext();
+  if (audio.state === 'suspended') audio.resume().catch(() => {});
+}
+function pulse(x, z, color, radius, life = 0.8) {
+  const ring = new THREE.Mesh(geo.ring, flat(color, 0.84));
+  ring.position.set(x, 0.105, z);
+  ring.scale.setScalar(0.6);
+  scene.add(ring);
+  pulses.push({ ring, radius, life, left: life });
+}
+
+const pos = mover => mover.root.position;
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const turnDelta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const faceToward = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+const safe = (x, z) => x > 7.98 && z > 4.35;
+const overlap = (r, x, z, padding = 0) => x > r.l - padding && x < r.r + padding && z > r.b - padding && z < r.f + padding;
+const edgeDistance = (r, x, z) => Math.hypot(Math.max(r.l - x, 0, x - r.r), Math.max(r.b - z, 0, z - r.f));
+function staticFree(x, z, radius, ignore = null) {
+  if (x - radius < BOUNDS.left || x + radius > BOUNDS.right || z - radius < BOUNDS.back || z + radius > BOUNDS.front) return false;
+  return !solids.some(rect => rect !== ignore && overlap(rect, x, z, radius));
+}
+function humanFree(x, z, radius) {
+  if (safe(x + radius, z + radius) || !staticFree(x, z, radius)) return false;
+  if (overlap(cart.tipped ? cart.fallen : cart.upright, x, z, radius)) return false;
+  const flynn = dogs[2];
+  return !flynn?.block || !overlap(flynn.block, x, z, radius);
+}
+function dogFree(dog, x, z) {
+  if (!staticFree(x, z, dog.radius, dog.perch)) return false;
+  return !overlap(cart.tipped ? cart.fallen : cart.upright, x, z, dog.radius);
+}
+function groundedPoint(x, z, radius) {
+  if (staticFree(x, z, radius) && !overlap(cart.tipped ? cart.fallen : cart.upright, x, z, radius)) return { x, z };
+  for (let ring = 0.30; ring <= 2.4; ring += 0.30) {
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8;
+      const u = x + Math.cos(a) * ring, v = z + Math.sin(a) * ring;
+      if (staticFree(u, v, radius) && !overlap(cart.tipped ? cart.fallen : cart.upright, u, v, radius)) return { x: u, z: v };
+    }
+  }
+  return FORT;
+}
+
+const STEP = 0.42, COLS = 51, ROWS = 34, GRID_X = -10.5, GRID_Z = -6.93;
+const grid = Array.from({ length: COLS * ROWS }, (_, i) => ({
+  x: GRID_X + i % COLS * STEP, z: GRID_Z + Math.floor(i / COLS) * STEP, id: i
+}));
+let gridVersion = -1;
+function refreshGrid() {
+  if (gridVersion === navVersion) return;
+  for (const node of grid) node.free = humanFree(node.x, node.z, 0.405);
+  gridVersion = navVersion;
+}
+function gridNear(point) {
+  const c = clamp(Math.round((point.x - GRID_X) / STEP), 0, COLS - 1);
+  const r = clamp(Math.round((point.z - GRID_Z) / STEP), 0, ROWS - 1);
+  let best = null, gap = Infinity;
+  for (let z = Math.max(0, r - 4); z <= Math.min(ROWS - 1, r + 4); z++) {
+    for (let x = Math.max(0, c - 4); x <= Math.min(COLS - 1, c + 4); x++) {
+      const node = grid[z * COLS + x];
+      if (!node.free) continue;
+      const length = distance(point, node);
+      if (length < gap) { best = node; gap = length; }
+    }
+  }
+  return best;
+}
+function segmentFree(a, b, radius) {
+  const steps = Math.ceil(distance(a, b) / 0.28);
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    if (!humanFree(lerp(a.x, b.x, t), lerp(a.z, b.z, t), radius)) return false;
+  }
+  return true;
+}
+const NEIGHBORS = [[0, -1], [-1, 0], [1, 0], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
+function findPath(start, finish, radius) {
+  if (segmentFree(start, finish, radius)) return [finish];
+  refreshGrid();
+  const from = gridNear(start), to = gridNear(finish);
+  if (!from || !to) return [];
+  const visited = new Uint8Array(grid.length), cost = new Float32Array(grid.length), previous = new Int16Array(grid.length);
+  cost.fill(Infinity);
+  previous.fill(-1);
+  cost[from.id] = 0;
+  const queue = [from];
+  let closest = from;
+  while (queue.length) {
+    let best = 0, rank = Infinity;
+    for (let i = 0; i < queue.length; i++) {
+      const node = queue[i], f = cost[node.id] + distance(node, to);
+      if (f < rank) { best = i; rank = f; }
+    }
+    const node = queue[best];
+    queue[best] = queue[queue.length - 1];
+    queue.pop();
+    if (visited[node.id]) continue;
+    visited[node.id] = 1;
+    if (distance(node, to) < distance(closest, to)) closest = node;
+    if (node === to) break;
+    const c = node.id % COLS, r = Math.floor(node.id / COLS);
+    for (const [dc, dr] of NEIGHBORS) {
+      if (c + dc < 0 || c + dc >= COLS || r + dr < 0 || r + dr >= ROWS) continue;
+      const neighbor = grid[node.id + dc + dr * COLS];
+      if (!neighbor.free || visited[neighbor.id]) continue;
+      if (dc && dr && (!grid[node.id + dc].free || !grid[node.id + dr * COLS].free)) continue;
+      const total = cost[node.id] + (dc && dr ? STEP * Math.SQRT2 : STEP);
+      if (total >= cost[neighbor.id]) continue;
+      cost[neighbor.id] = total;
+      previous[neighbor.id] = node.id;
+      queue.push(neighbor);
+    }
+  }
+  const route = [];
+  for (let id = closest.id; id !== from.id; id = previous[id]) route.push(grid[id]);
+  route.push(from);
+  route.reverse();
+  if (closest === to && segmentFree(to, finish, radius)) route.push(finish);
+  return route;
+}
+
+function rayRect(x, z, dx, dz, rect, max) {
+  let near = 0, far = max;
+  if (Math.abs(dx) < 0.00001) {
+    if (x <= rect.l || x >= rect.r) return Infinity;
+  } else {
+    const a = (rect.l - x) / dx, b = (rect.r - x) / dx;
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+  }
+  if (Math.abs(dz) < 0.00001) {
+    if (z <= rect.b || z >= rect.f) return Infinity;
+  } else {
+    const a = (rect.b - z) / dz, b = (rect.f - z) / dz;
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+  }
+  return near <= far ? near : Infinity;
+}
+function sightBlock(from, heading, range, filter) {
+  const dx = Math.sin(heading), dz = Math.cos(heading);
+  let length = range;
+  for (const rect of solids) {
+    if (filter(rect)) length = Math.min(length, rayRect(from.x, from.z, dx, dz, rect, length));
+  }
+  const cover = cart.tipped ? cart.fallen : cart.upright;
+  if (filter(cover)) length = Math.min(length, rayRect(from.x, from.z, dx, dz, cover, length));
+  return length;
+}
+function clearView(from, to, minimumHeight) {
+  const range = distance(from, to);
+  return sightBlock(from, faceToward(from, to), range, rect => rect.height > minimumHeight) >= range - 0.02;
+}
+
+function hear(origin, radius) {
+  for (const human of humans) {
+    if (human.stunUntil > elapsed || human.target || distance(pos(human), origin) > radius) continue;
+    human.investigate = groundedPoint(origin.x, origin.z, 0.45);
+    human.investigateUntil = elapsed + 7;
+    human.repath = 0;
+    human.waitUntil = 0;
+  }
+}
+function becomeAlert(human, dog) {
+  human.target = dog;
+  human.lastSeen = { x: pos(dog).x, z: pos(dog).z };
+  human.lostAt = elapsed + 2.65;
+  human.repath = 0;
+  human.waitUntil = 0;
+  human.investigate = null;
+  alarms++;
+  if (human === humans[2]) {
+    pulse(pos(human).x, pos(human).z, 0xe54e5f, 16, 1.2);
+    hear(pos(dog), Infinity);
+    say('The toddler shrieked! The others are coming.', 3.2);
+  } else {
+    say(human.name + ' spotted ' + dog.name + '!');
+  }
+  sound('warn');
+}
+function clearAlert(human) {
+  human.target = null;
+  human.watching = null;
+  human.suspicion = 0;
+  human.repath = 0;
+}
+function spot(human, dog, dt) {
+  const from = pos(human), to = pos(dog);
+  if (dog.timeout > elapsed || dog.grace > elapsed || safe(to.x, to.z)) return 0;
+  const range = distance(from, to);
+  const forward = Math.abs(turnDelta(faceToward(from, to), human.heading));
+  const close = range < 0.82 && forward < 1.75;
+  if (!close && (range > human.range || forward > CONE_HALF)) return 0;
+  const obstacleHeight = dog.height > 0.25 ? 0.70 + dog.height * 0.35 : 0.68;
+  if (!clearView(from, to, obstacleHeight)) return 0;
+  const stealth = dog.index === 0 ? 0.79 : 1;
+  const exposure = dog.carried ? 1.23 : dog.speedNow > 0.2 ? 1.12 : 0.9;
+  return dt * (close ? 2.6 : range < 2 ? 1.45 : 0.91) * stealth * exposure;
+}
+function updateVision(human, dt) {
+  const from = pos(human);
+  if (human.target) {
+    const dog = human.target, to = pos(dog);
+    if (dog.timeout > elapsed || safe(to.x, to.z)) {
+      clearAlert(human);
+    } else {
+      const range = distance(from, to);
+      const visible = range < human.range + 1.5 && clearView(from, to, dog.height > 0.25 ? 1.15 : 0.68);
+      if (visible) {
+        human.lastSeen = { x: to.x, z: to.z };
+        human.lostAt = elapsed + 2.65;
+        if (range < 0.84 && dog.height < 0.45 && dog.grace <= elapsed) catchDog(dog);
+        return;
+      }
+      if (elapsed > human.lostAt) {
+        clearAlert(human);
+      } else {
+        return;
+      }
+    }
+  }
+  let seen = null, gain = 0;
+  for (const dog of dogs) {
+    const attention = spot(human, dog, dt);
+    if (attention > gain) { seen = dog; gain = attention; }
+  }
+  if (!seen) {
+    human.suspicion = Math.max(0, human.suspicion - dt * 0.84);
+  } else {
+    if (human.watching && human.watching !== seen) human.suspicion *= 0.40;
+    human.watching = seen;
+    human.suspicion = Math.min(1, human.suspicion + gain);
+    if (human.suspicion >= 1) becomeAlert(human, seen);
+  }
+}
+function walkHuman(human, goal, speed, dt) {
+  const at = pos(human);
+  const radius = human.radius;
+  let target = goal;
+  if (!segmentFree(at, goal, radius)) {
+    if (elapsed >= human.repath || human.pathVersion !== navVersion) {
+      human.path = findPath(at, goal, radius);
+      human.repath = elapsed + (human.target ? 0.33 : 0.75);
+      human.pathVersion = navVersion;
+    }
+    while (human.path.length && distance(at, human.path[0]) < 0.13) human.path.shift();
+    target = human.path[0];
+    if (!target) return 0;
+    for (let next = Math.min(human.path.length - 1, 5); next > 0; next--) {
+      if (!segmentFree(at, human.path[next], radius)) continue;
+      human.path.splice(0, next);
+      target = human.path[0];
+      break;
+    }
+  }
+  const range = distance(at, target);
+  if (range < 0.014) return 0;
+  const heading = faceToward(at, target);
+  human.heading += turnDelta(heading, human.heading) * Math.min(1, dt * 8);
+  const step = Math.min(speed * dt, range);
+  const x = at.x + Math.sin(heading) * step, z = at.z + Math.cos(heading) * step;
+  if (!humanFree(x, z, radius)) return 0;
+  at.x = x;
+  at.z = z;
+  return step / dt;
+}
+function updateHuman(human, dt) {
+  const at = pos(human);
+  let speed = 0;
+  const stunned = human.stunUntil > elapsed;
+  if (!stunned) {
+    updateVision(human, dt);
+    if (mode !== 'playing') return;
+    for (const puddle of puddles) {
+      if (distance(at, puddle.mesh.position) > 0.67 || human.slipGrace > elapsed) continue;
+      human.stunUntil = elapsed + 2.05;
+      human.slipGrace = elapsed + 5;
+      human.stunKind = 'slip';
+      clearAlert(human);
+      human.investigate = null;
+      say(human.name + ' slipped on the drool!');
+      sound('slip');
+      break;
+    }
+  }
+
+  if (human.stunUntil <= elapsed) {
+    let goal;
+    if (human.target) {
+      goal = human.lastSeen;
+    } else if (human.investigate && human.investigateUntil > elapsed) {
+      goal = human.investigate;
+      if (distance(at, goal) < 0.40) {
+        human.heading += dt * 1.6;
+        goal = null;
+        human.investigateUntil = Math.min(human.investigateUntil, elapsed + 1.05);
+      }
+    } else {
+      human.investigate = null;
+      const [x, z] = human.route[human.waypoint];
+      goal = { x, z };
+      if (elapsed < human.waitUntil) goal = null;
+      if (goal && distance(at, goal) < 0.20) {
+        human.waypoint = (human.waypoint + 1) % human.route.length;
+        human.waitUntil = elapsed + 0.6 + (human.waypoint % 3) * 0.27;
+        human.repath = 0;
+        goal = null;
+      }
+    }
+    if (goal) {
+      speed = walkHuman(human, goal, human.speed * (human.target ? 1.63 : human.investigate ? 1.31 : 1), dt);
+      human.stuckFor = speed > 0 ? 0 : human.stuckFor + dt;
+      if (human.stuckFor > 1.15 && !human.target && !human.investigate) {
+        human.waypoint = (human.waypoint + 1) % human.route.length;
+        human.repath = 0;
+        human.stuckFor = 0;
+      }
+    }
+  }
+
+  human.walkPhase += speed * dt * 5.3;
+  const stride = speed ? Math.sin(human.walkPhase) * 0.62 : 0;
+  human.feet[0].rotation.x = lerp(human.feet[0].rotation.x, stride, Math.min(1, dt * 11));
+  human.feet[1].rotation.x = -human.feet[0].rotation.x;
+  const slip = human.stunUntil > elapsed && human.stunKind === 'slip';
+  human.pose.rotation.x = lerp(human.pose.rotation.x, slip ? -1.12 : stunned ? 0.23 : 0, Math.min(1, dt * 10));
+  human.pose.position.y = lerp(human.pose.position.y, slip ? -0.05 : Math.abs(stride) * 0.07, Math.min(1, dt * 10));
+  human.root.rotation.y = human.heading;
+}
+function drawCone(human) {
+  const at = pos(human);
+  const stunned = human.stunUntil > elapsed;
+  human.cone.visible = human.edge.visible = !stunned;
+  const state = human.target ? 'chase' : human.suspicion >= 0.13 || human.investigate ? 'warn' : stunned ? 'calm' : '';
+  const suffix = stunned ? (human.stunKind === 'slip' ? ' ✧' : ' ♥') : human.target ? ' !' : state === 'warn' ? ' ?' : '';
+  const title = human.name + suffix;
+  if (human.nameText.textContent !== title) human.nameText.textContent = title;
+  human.nameTag.element.dataset.state = state;
+  human.nameTag.point.set(at.x, stunned && human.stunKind === 'slip' ? 0.96 : 1.92 * human.scale, at.z);
+  human.bar.style.transform = 'scaleX(' + human.suspicion.toFixed(2) + ')';
+  if (stunned) return;
+  human.cone.material.color.set(human.target ? 0xf35158 : state ? 0xffaa49 : 0xffe478);
+  human.edge.material.color.copy(human.cone.material.color);
+  const positions = human.cone.geometry.attributes.position;
+  const y = 0.073 + humans.indexOf(human) * 0.004;
+  positions.setXYZ(0, at.x, y, at.z);
+  for (let i = 0; i <= CONE_RAYS; i++) {
+    const heading = human.heading + lerp(-CONE_HALF, CONE_HALF, i / CONE_RAYS);
+    const dist = sightBlock(at, heading, human.range, rect => rect.height > 0.68);
+    positions.setXYZ(i + 1, at.x + Math.sin(heading) * dist, y, at.z + Math.cos(heading) * dist);
+  }
+  positions.needsUpdate = true;
+}
+
+function drop(item) {
+  const carrier = item.carriers[0];
+  const at = pos(carrier);
+  const landing = groundedPoint(at.x, at.z, 0.36);
+  item.x = landing.x;
+  item.z = landing.z;
+  item.surface = null;
+  for (const dog of item.carriers) dog.carried = null;
+  item.carriers = [];
+  item.leader = null;
+}
+function catchDog(dog) {
+  if (dog.carried) drop(dog.carried);
+  if (dog.block) releaseDoor(dog);
+  dog.perch = null;
+  dog.jump = null;
+  dog.height = 0;
+  pos(dog).set(bed.x - 0.34 + dog.index * 0.30, 0, bed.z);
+  dog.timeout = elapsed + 10;
+  dog.grace = dog.timeout + 1.3;
+  for (const human of humans) if (human.target === dog || human.watching === dog) clearAlert(human);
+  caught++;
+  say(dog.name + ' got caught. Ten seconds in the dog bed.');
+  sound('catch');
+  if (caught >= 3) finish('caught');
+  else if (dog === active) selectDog(dogs.find(candidate => candidate.timeout <= elapsed).index);
+}
+function equip(item, carriers) {
+  item.carriers = carriers;
+  item.leader = active;
+  item.trail = [];
+  for (const dog of carriers) {
+    dog.carried = item;
+    if (dog.block) releaseDoor(dog);
+  }
+}
+function availableHelper(dog, range) {
+  return dogs.filter(other => other !== dog && !other.carried && other.timeout <= elapsed &&
+    !other.perch && !other.jump && distance(pos(other), pos(dog)) < range &&
+    clearView(pos(other), pos(dog), 0.67)).sort((a, b) => distance(pos(a), pos(dog)) - distance(pos(b), pos(dog)))[0];
+}
+function nearestLoot(dog) {
+  const at = pos(dog);
+  return loot.filter(item => !item.stashed && !item.locked && !item.carriers.length && distance(at, item) < 1.24 &&
+    (item.surface || clearView(at, item, 0.57)))
+    .sort((a, b) => distance(at, a) - distance(at, b))[0];
+}
+function interact(dog) {
+  if (dog.carried) {
+    const item = dog.carried;
+    if (item === turkey && item.carriers.length === 1 && !dog.perch) {
+      const helper = availableHelper(dog, 1.8);
+      if (helper) {
+        equip(item, [dog, helper]);
+        sound('loot');
+        say(helper.name + ' took the other end of the turkey.');
+        return;
+      }
+    }
+    say('Head to the fort to stash ' + item.name.toLowerCase() + '. Press X to set it down.');
+    return;
+  }
+  if (turkey.carriers.length === 1 && !turkey.carriers[0].perch && !dog.perch &&
+      distance(pos(dog), pos(turkey.carriers[0])) < 1.80 &&
+      clearView(pos(dog), pos(turkey.carriers[0]), 0.53)) {
+    equip(turkey, [dog, turkey.carriers[0]]);
+    sound('loot');
+    say('Both dogs have the turkey. Lead either dog to the fort.');
+    return;
+  }
+  const item = nearestLoot(dog);
+  if (!item) { say('Move closer to a dish.'); return; }
+  if (item.surface && item.surface !== coffee && dog.perch !== item.surface) {
+    say('Winnie can hop up to the ' + item.surface.name + ' with Space.');
+    return;
+  }
+  if (item === turkey) {
+    const helper = !dog.perch && availableHelper(dog, 1.80);
+    if (!helper && dog.index !== 0) { say('Bring another dog to carry the turkey with ' + dog.name + '.'); return; }
+    equip(item, helper ? [dog, helper] : [dog]);
+    say(helper ? helper.name + ' took the other end. Lead both dogs home.' :
+      'Winnie can drag it. Bring another dog close and press E to team up.', 4.4);
+  } else {
+    equip(item, [dog]);
+    say(dog.name + ' grabbed the ' + item.name.toLowerCase() + '.');
+  }
+  sound('loot');
+}
+
+function jumpFor(dog) {
+  const at = pos(dog);
+  const candidates = platforms.filter(rect => rect !== dog.perch &&
+    rect.height - dog.height <= 1.40 && edgeDistance(rect, at.x, at.z) <= (dog.perch ? 1.08 : 0.88));
+  candidates.sort((a, b) => {
+    const rank = rect => edgeDistance(rect, at.x, at.z) + Math.abs(turnDelta(faceToward(at, rect), dog.heading)) * 0.22;
+    return rank(a) - rank(b);
+  });
+  const rect = candidates[0];
+  if (!rect && !dog.perch) {
+    say('Move next to a chair, table or counter to hop up.');
+    return;
+  }
+  if (dog.carried === turkey && !dog.perch) {
+    say('Set the turkey down with X before jumping.');
+    return;
+  }
+  const target = rect ? {
+    x: clamp(at.x, rect.l + 0.26, rect.r - 0.26), z: clamp(at.z, rect.b + 0.24, rect.f - 0.24)
+  } : groundedPoint(at.x + Math.sin(dog.heading) * 0.85, at.z + Math.cos(dog.heading) * 0.85, dog.radius);
+  if (!rect && distance(at, target) > 2.55) return;
+  beginJump(dog, target, rect);
+}
+function beginJump(dog, target, perch) {
+  const at = pos(dog);
+  dog.jump = { from: { x: at.x, z: at.z, y: dog.height }, target, perch, age: 0, length: 0.28 };
+  dog.heading = faceToward(at, target);
+  dog.ring.visible = false;
+  pulse(at.x, at.z, 0xffd588, 1.9, 0.42);
+  sound('hop');
+}
+function moveDog(dog, dx, dz) {
+  const at = pos(dog);
+  const startX = at.x, startZ = at.z;
+  const newX = startX + dx, newZ = startZ + dz;
+  if (dog.perch && !overlap(dog.perch, newX, newZ, 0.01)) {
+    const x = newX + Math.sign(dx) * 0.41, z = newZ + Math.sign(dz) * 0.41;
+    if (staticFree(x, z, dog.radius) && !overlap(cart.tipped ? cart.fallen : cart.upright, x, z, dog.radius)) {
+      beginJump(dog, { x, z }, null);
+      return 0;
+    }
+  }
+  const insidePerch = (x, z) => !dog.perch || overlap(dog.perch, x, z, 0.01);
+  if (insidePerch(newX, startZ) && dogFree(dog, newX, startZ)) at.x = newX;
+  if (insidePerch(at.x, newZ) && dogFree(dog, at.x, newZ)) at.z = newZ;
+  return Math.hypot(at.x - startX, at.z - startZ);
+}
+function updateHop(dog, dt) {
+  const jump = dog.jump;
+  jump.age += dt;
+  const t = Math.min(1, jump.age / jump.length);
+  const landY = jump.perch?.height ?? 0;
+  pos(dog).x = lerp(jump.from.x, jump.target.x, t);
+  pos(dog).z = lerp(jump.from.z, jump.target.z, t);
+  dog.height = lerp(jump.from.y, landY, t) + Math.sin(t * Math.PI) * 0.52;
+  if (t === 1) {
+    dog.perch = jump.perch;
+    dog.jump = null;
+  }
+}
+function updateTeam(dog, dt) {
+  const item = dog.carried;
+  if (item?.carriers.length !== 2 || item.leader !== dog) return;
+  const helper = item.carriers.find(other => other !== dog);
+  if (dog.perch || dog.jump) return;
+  const lead = pos(dog), at = pos(helper);
+  const trail = item.trail;
+  if (!trail.length || distance(lead, trail.at(-1)) > 0.16) {
+    trail.push({ x: lead.x, z: lead.z });
+    if (trail.length > 32) trail.shift();
+  }
+  while (trail.length > 1 && distance(at, trail[0]) < 0.29) trail.shift();
+  if (distance(lead, at) <= 0.84) return;
+  const aim = trail[0] ?? lead;
+  const angle = faceToward(at, aim);
+  const step = Math.min(dt * 3.45, distance(at, aim));
+  helper.heading = angle;
+  helper.speedNow = moveDog(helper, Math.sin(angle) * step, Math.cos(angle) * step) / dt;
+}
+
+function layDrool(dog) {
+  const at = pos(dog);
+  const last = puddles.at(-1);
+  if (last && distance(at, last.mesh.position) < 0.67) return;
+  const mesh = new THREE.Mesh(geo.disc, flat(0x5abcc5, 0.66));
+  mesh.position.set(at.x, 0.087, at.z);
+  mesh.scale.set(1.30, 1, 0.94);
+  mesh.rotation.y = dog.heading;
+  const shine = new THREE.Mesh(geo.disc, flat(0xd6ffe5, 0.90));
+  shine.position.set(-0.18, 0.004, 0.04);
+  shine.scale.set(0.25, 1, 0.13);
+  mesh.add(shine);
+  scene.add(mesh);
+  puddles.push({ mesh, until: elapsed + 18 });
+}
+function releaseDoor(dog) {
+  dog.block = null;
+  navVersion++;
+}
+function ability(dog, action) {
+  const at = pos(dog);
+  if (dog.index === 0) { jumpFor(dog); return; }
+  if (dog.index === 1) {
+    if (action === 'q') {
+      if (elapsed < dog.bayReady) { say('Bay is still cooling down.'); return; }
+      dog.bayReady = elapsed + 8;
+      dog.emote = elapsed + 0.45;
+      pulse(at.x, at.z, 0xe9adf7, 18, 1.05);
+      hear(at, 10.5);
+      sound('bay');
+      say('Aroo! Humans are investigating where Gus bayed.');
+    } else if (action === 'f') {
+      if (cart.tipped) { say('The cheese cart is already tipped over.'); return; }
+      if (edgeDistance(cart.upright, at.x, at.z) > 0.93) { say('Get Gus close to the covered cart in the dining room.'); return; }
+      if (overlap(cart.fallen, at.x, at.z, dog.radius)) {
+        const landing = { x: cart.x, z: cart.z + (at.z >= cart.z ? 1.09 : -1.09) };
+        if (!staticFree(landing.x, landing.z, dog.radius)) {
+          say('Tip the cart from its left side.');
+          return;
+        }
+        at.x = landing.x;
+        at.z = landing.z;
+      }
+      cart.tipped = true;
+      cheese.locked = false;
+      const landing = groundedPoint(cheese.x, cheese.z, 0.35);
+      cheese.x = landing.x;
+      cheese.z = landing.z;
+      navVersion++;
+      hear(cart, 8.4);
+      pulse(cart.x, cart.z, 0xff9b71, 14);
+      sound('knock');
+      say('Crash! The cheese is free and the cart blocks the side aisle.');
+    } else if (action === 'r') {
+      if (elapsed < dog.droolReady) { say('Drool is still cooling down.'); return; }
+      dog.droolReady = elapsed + 15;
+      dog.drooling = elapsed + 4;
+      dog.nextDrool = elapsed + 0.25;
+      layDrool(dog);
+      say('Drool trail active. Lead a human across it.');
+    }
+    return;
+  }
+  if (action === 'q') {
+    if (elapsed < dog.eyesReady) { say('Sad Eyes is still cooling down.'); return; }
+    const nearby = humans.filter(human => distance(at, pos(human)) < 2.62 &&
+      clearView(at, pos(human), 0.7)).sort((a, b) => distance(at, pos(a)) - distance(at, pos(b)));
+    const human = nearby[0];
+    if (!human) { say('Get within a few steps of a human.'); return; }
+    dog.eyesReady = elapsed + 9;
+    dog.emote = elapsed + 1.1;
+    human.stunUntil = elapsed + 4;
+    human.stunKind = 'charm';
+    human.investigate = null;
+    human.heading = faceToward(pos(human), at);
+    clearAlert(human);
+    if (human === grandma && rolls.locked) {
+      const dropAt = groundedPoint(lerp(pos(human).x, at.x, 0.42), lerp(pos(human).z, at.z, 0.42), 0.30);
+      rolls.locked = false;
+      rolls.x = dropAt.x;
+      rolls.z = dropAt.z;
+      say('Grandma set her rolls down to fuss over Flynn.', 4);
+    } else {
+      say(human.name + ' stopped to fuss over Flynn for four seconds.');
+    }
+    pulse(at.x, at.z, 0xf4a6cb, 4.6);
+    sound('eyes');
+  } else if (action === 'f') {
+    if (dog.block) { releaseDoor(dog); say('Flynn stood up.'); return; }
+    if (dog.carried) { say('Set the loot down before lying in the doorway.'); return; }
+    const doorway = doorways.find(door => door.acrossX ?
+      Math.abs(door.z - at.z) < 0.62 && Math.abs(door.x - at.x) < door.width / 2 :
+      Math.abs(door.x - at.x) < 0.62 && Math.abs(door.z - at.z) < door.width / 2);
+    if (!doorway) { say('Stand in a doorway to make humans detour.'); return; }
+    if (humans.some(human => distance(pos(human), doorway) < 1.05)) {
+      say('Wait for the human to clear the doorway.');
+      return;
+    }
+    at.x = doorway.x;
+    at.z = doorway.z;
+    dog.block = bounds(at.x, at.z, doorway.acrossX ? doorway.width : 0.62, doorway.acrossX ? 0.62 : doorway.width);
+    dog.heading = doorway.acrossX ? Math.PI / 2 : 0;
+    navVersion++;
+    say('Flynn blocked the doorway. Swap dogs to leave him there.');
+  }
+}
+
+const moveRight = new THREE.Vector2(cameraOffset.z, -cameraOffset.x).normalize();
+const moveDown = new THREE.Vector2(-moveRight.y, moveRight.x);
+const movement = new THREE.Vector2();
+function moving(input, arrow) { return keys.has(input) || keys.has(arrow); }
+function updateDogs(dt) {
+  for (const dog of dogs) {
+    dog.speedNow = 0;
+    if (dog.jump) updateHop(dog, dt);
+    if (dog.drooling > elapsed && dog.nextDrool <= elapsed) {
+      dog.nextDrool = elapsed + 0.28;
+      layDrool(dog);
+    }
+  }
+  const dog = active;
+  if (dog.timeout <= elapsed && !dog.jump) {
+    const h = Number(moving('d', 'arrowright')) - Number(moving('a', 'arrowleft'));
+    const v = Number(moving('s', 'arrowdown')) - Number(moving('w', 'arrowup'));
+    movement.set(moveRight.x * h + moveDown.x * v, moveRight.y * h + moveDown.y * v);
+    if (h || v) {
+      if (dog.block) releaseDoor(dog);
+      movement.normalize();
+      const paired = dog.carried?.carriers.length === 2;
+      const speed = dog.carried === turkey ? (paired ? 2.95 : 1.55) : dog.carried ? dog.speed * 0.93 : dog.speed;
+      dog.heading = Math.atan2(movement.x, movement.y);
+      const helper = paired ? turkey.carriers.find(other => other !== dog) : null;
+      const at = pos(dog);
+      const next = { x: at.x + movement.x * speed * dt, z: at.z + movement.y * speed * dt };
+      if (!helper || distance(pos(helper), next) < 2.64 || distance(pos(helper), next) < distance(pos(helper), at)) {
+        dog.speedNow = moveDog(dog, movement.x * speed * dt, movement.y * speed * dt) / dt;
+      }
+    }
+    updateTeam(dog, dt);
+  }
+  for (const dog of dogs) {
+    dog.face += turnDelta(dog.heading, dog.face) * Math.min(1, dt * 16);
+    dog.root.rotation.y = dog.face;
+    dog.pose.position.y = dog.height;
+    dog.shade.position.y = dog.jump ? 0.065 : dog.height + 0.065;
+    dog.shade.visible = !dog.jump || dog.height < 0.45;
+    dog.ring.position.y = dog.height + 0.083;
+    dog.ring.visible = dog === active && !dog.jump && dog.timeout <= elapsed;
+    const squashed = dog.block || dog.timeout > elapsed;
+    const animated = dog.emote > elapsed;
+    dog.pose.scale.y = lerp(dog.pose.scale.y, squashed ? 0.51 : animated ? 1.10 : 1, Math.min(1, dt * 12));
+    dog.pose.rotation.z = lerp(dog.pose.rotation.z, squashed ? -0.11 : dog.jump ? 0.12 : animated ? 0.15 : 0, Math.min(1, dt * 12));
+    const next = dog.speedNow > 0.065 && !dog.jump ? dog.actions.Walk : dog.actions.Idle;
+    if (next !== dog.current) {
+      next.reset().play();
+      dog.current.crossFadeTo(next, 0.14, false);
+      dog.current = next;
+    }
+    dog.actions.Walk.timeScale = clamp(dog.speedNow / (dog.walkSpeed * 5), 0.69, 2.72);
+    dog.mixer.update(dt);
+  }
+}
+
+function stash(item) {
+  const at = pos(item.carriers[0]);
+  pulse(at.x, at.z, 0xffe297, 3.2);
+  for (const dog of item.carriers) dog.carried = null;
+  item.carriers = [];
+  item.leader = null;
+  item.stashed = true;
+  score += item.points;
+  say(item.name + ' stashed! +' + item.points);
+  if (loot.every(food => food.stashed)) finish('win');
+  else sound('stash');
+}
+function updateLoot(dt) {
+  cart.root.rotation.z = lerp(cart.root.rotation.z, cart.tipped ? -Math.PI * 0.49 : 0, Math.min(1, dt * 13));
+  cart.root.position.x = cart.x + (cart.tipped ? 0.25 : 0);
+  cart.root.position.y = cart.tipped ? 0.29 : 0;
+  for (const item of loot) {
+    const first = item.carriers[0], second = item.carriers[1];
+    if (first && item.carriers.every(dog => safe(pos(dog).x, pos(dog).z))) stash(item);
+    item.mesh.visible = !item.stashed && (!item.locked || item === rolls);
+    const mesh = item.mesh;
+    if (item.stashed) continue;
+    if (second) {
+      const a = pos(first), b = pos(second);
+      mesh.position.set((a.x + b.x) * 0.5, Math.max(first.height, second.height) + 0.33, (a.z + b.z) * 0.5);
+      mesh.rotation.y = faceToward(a, b) + Math.PI / 2;
+    } else if (first) {
+      const at = pos(first), angle = first.face;
+      const reach = item === turkey ? -0.70 : 0.48 * SIZE[first.name];
+      mesh.position.set(at.x + Math.sin(angle) * reach, first.height + (item === turkey ? 0.03 : 0.46), at.z + Math.cos(angle) * reach);
+      mesh.rotation.y = angle;
+    } else if (item === rolls && item.locked) {
+      const at = pos(grandma), a = grandma.heading;
+      mesh.position.set(at.x + Math.sin(a + 1.16) * 0.41, 0.62, at.z + Math.cos(a + 1.16) * 0.41);
+      mesh.rotation.y = a;
+    } else {
+      mesh.position.set(item.x, item.surface?.height ?? 0.068, item.z);
+      mesh.rotation.y = 0;
+    }
+  }
+}
+function updateEffects(dt) {
+  for (let i = puddles.length - 1; i >= 0; i--) {
+    if (puddles[i].until > elapsed) continue;
+    const { mesh } = puddles[i];
+    scene.remove(mesh);
+    mesh.material.dispose();
+    mesh.children[0].material.dispose();
+    puddles.splice(i, 1);
+  }
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const effect = pulses[i];
+    effect.left -= dt;
+    if (effect.left <= 0) {
+      scene.remove(effect.ring);
+      effect.ring.material.dispose();
+      pulses.splice(i, 1);
+      continue;
+    }
+    const t = effect.left / effect.life;
+    effect.ring.scale.setScalar(lerp(effect.radius, 0.55, t));
+    effect.ring.material.opacity = t * 0.88;
+  }
+}
+const ACTION_KEYS = [
+  [['Space', 'Hop']],
+  [['Q', 'Bay'], ['F', 'Tip cart'], ['R', 'Drool']],
+  [['Q', 'Sad Eyes'], ['F', 'Lie down']]
+];
+function selectDog(index) {
+  if (mode !== 'playing' && mode !== 'paused') return;
+  const dog = dogs[index];
+  if (dog === active) return;
+  if (dog.timeout > elapsed) { say(dog.name + ' is still in timeout.'); return; }
+  active = dog;
+  if (dog.carried?.carriers.length === 2) {
+    dog.carried.leader = dog;
+    dog.carried.trail = [];
+  }
+  updateControls();
+}
+function updateControls() {
+  const actions = [['WASD', 'Move'], ['↑ ← ↓ →', ''], ['E', 'Take'], ['X', 'Drop'], ...ACTION_KEYS[active.index]];
+  $('actions').innerHTML = actions.map(([key, name]) => '<span><kbd>' + key + '</kbd> ' + name + '</span>').join('');
+  for (const dog of dogs) dog.button.setAttribute('aria-pressed', dog === active);
+  for (const dog of dogs) dog.ring.visible = dog === active;
+  updateHUD();
+}
+function hintText() {
+  const dog = active, at = pos(dog);
+  if (dog.timeout > elapsed) return dog.name + ' is in timeout. Switch dogs to keep going.';
+  if (dog.block) return 'Flynn is holding the doorway. Switch dogs, or move to stand up.';
+  if (dog.carried === turkey && turkey.carriers.length === 2) return 'Both dogs are carrying the turkey. Lead them into the fort.';
+  if (dog.carried === turkey) return 'Drag the turkey to the fort, or bring a second dog close and press E.';
+  if (dog.carried) return 'Carry ' + dog.carried.name.toLowerCase() + ' into the fort to stash it. X sets it down.';
+  if (dog.index === 1 && !cart.tipped && edgeDistance(cart.upright, at.x, at.z) < 1.45) return 'F tips the covered cart and frees the cheese.';
+  if (dog.index === 2 && rolls.locked && distance(at, pos(grandma)) < 3.4) return 'Q uses Sad Eyes. Grandma will set down the rolls.';
+  const item = nearestLoot(dog);
+  if (item) {
+    if (item.surface && item.surface !== coffee && dog.perch !== item.surface) {
+      return dog.index === 0 ? 'Space hops onto the ' + item.surface.name + '.' : 'Switch to Winnie to reach this dish.';
+    }
+    return 'E takes the ' + item.name.toLowerCase() + '.';
+  }
+  if (dog.index === 0 && platforms.some(rect => rect !== dog.perch && edgeDistance(rect, at.x, at.z) < 0.85)) return 'Space hops onto nearby furniture.';
+  if (safe(at.x, at.z)) return 'The fort is safe. Bring the dishes back here.';
+  return '';
+}
+function updateHUD() {
+  const remaining = Math.max(0, Math.ceil(TIME_LIMIT - elapsed));
+  $('timer').textContent = Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
+  $('timer').classList.toggle('danger', remaining <= 30);
+  $('score').textContent = loot.filter(item => item.stashed).length + '/' + loot.length;
+  $('catches').textContent = caught + '/3';
+  $('catches').classList.toggle('danger', caught > 0);
+  $('toast').hidden = toastUntil <= elapsed;
+  for (const item of loot) {
+    item.list.classList.toggle('carry', item.carriers.length > 0);
+    item.list.classList.toggle('done', item.stashed);
+  }
+  if (!active) return;
+  const hint = hintText();
+  $('hint').hidden = !hint || mode !== 'playing';
+  if ($('hint').textContent !== hint) $('hint').textContent = hint;
+  for (const dog of dogs) {
+    const wait = Math.max(0, Math.ceil(dog.timeout - elapsed));
+    const status = wait ? 'Timeout · ' + wait + 's' : dog.carried ? dog.carried.name : dog.block ? 'Holding doorway' : dog.role;
+    const caption = dog.button.querySelector('small');
+    if (caption.textContent !== status) caption.textContent = status;
+  }
+}
+const projection = new THREE.Vector3();
+function placeLabels() {
+  for (const item of loot) {
+    const at = item.mesh.position;
+    item.mark.point.set(at.x, at.y + (item === turkey ? 0.73 : 0.47), at.z);
+    if (item === cheese && !cart.tipped) item.mark.point.set(cart.x, 1.38, cart.z);
+    item.mark.element.hidden = item.stashed || item.carriers.length > 0 || (item === rolls && item.locked);
+  }
+  for (const dog of dogs) {
+    const at = pos(dog);
+    dog.marker.point.set(at.x, dog.height + (dog.block || dog.timeout > elapsed ? 0.72 : 0.99) * SIZE[dog.name], at.z);
+    const wait = Math.max(0, Math.ceil(dog.timeout - elapsed));
+    const title = dog.name + (wait ? ' · ' + wait + 's' : '');
+    if (dog.marker.element.textContent !== title) dog.marker.element.textContent = title;
+  }
+  for (const { element, point } of labels) {
+    if (element.hidden) continue;
+    projection.copy(point).project(camera);
+    const x = Math.round((projection.x + 1) * innerWidth / 2);
+    const y = Math.round((1 - projection.y) * innerHeight / 2);
+    element.style.left = x + 'px';
+    element.style.top = y + 'px';
+  }
+}
+function finish(result) {
+  mode = 'ended';
+  keys.clear();
+  const win = result === 'win';
+  const stealth = Math.max(0, 100 - caught * 23 - alarms * 7);
+  const rank = stealth >= 90 ? 'Silent paws' : stealth >= 65 ? 'Very good dogs' : stealth >= 35 ? 'Crumb trail' : 'Busted';
+  $('eyebrow').textContent = win ? 'The fort is full' : 'The heist is over';
+  $('title').textContent = win ? 'Feast secured!' : result === 'caught' ? 'Bad dogs!' : 'Guests arrived!';
+  $('intro').textContent = win ? 'The whole Thanksgiving haul made it under the stairs.' :
+    result === 'caught' ? 'Three trips to the dog bed put an end to the heist.' : 'Dinner is being served. You stashed what you could.';
+  $('briefing').hidden = true;
+  $('result').hidden = false;
+  $('result').textContent = 'Loot ' + score + '/100 · Good Boy rating ' + stealth + '% · ' + rank;
+  $('start').textContent = 'Try again';
+  $('overlay').hidden = false;
+  $('controls').hidden = true;
+  $('toast').hidden = true;
+  sound(win ? 'win' : 'lose');
+  updateHUD();
+  $('toast').hidden = true;
+  renderDirty = true;
+}
+function reset() {
+  elapsed = caught = alarms = score = toastUntil = uiDelay = coneDelay = 0;
+  keys.clear();
+  for (const entry of puddles) entry.until = 0;
+  for (const entry of pulses) entry.left = 0;
+  updateEffects(0);
+  navVersion++;
+  cart.tipped = false;
+  cart.root.rotation.z = 0;
+  for (const dog of dogs) {
+    Object.assign(dog, {
+      perch: null, jump: null, height: 0, timeout: 0, grace: 0, speedNow: 0, carried: null, block: null,
+      bayReady: 0, droolReady: 0, eyesReady: 0, drooling: 0, nextDrool: 0, emote: 0,
+      heading: dog.index === 2 ? -1 : -1.98, face: dog.index === 2 ? -1 : -1.98
+    });
+    pos(dog).set(dog.start[0], 0, dog.start[1]);
+    dog.pose.position.y = 0;
+    dog.pose.scale.setScalar(1);
+    dog.pose.rotation.z = 0;
+    dog.root.rotation.y = dog.face;
+    dog.ring.position.y = 0.083;
+    dog.shade.position.y = 0.065;
+    dog.shade.visible = true;
+  }
+  humans.forEach((human, i) => {
+    const [x, z] = human.route[0];
+    pos(human).set(x, 0, z);
+    const [nx, nz] = human.route[1];
+    human.heading = faceToward(pos(human), { x: nx, z: nz });
+    human.root.rotation.y = human.heading;
+    human.pose.rotation.x = 0;
+    human.pose.position.y = 0;
+    for (const foot of human.feet) foot.rotation.x = 0;
+    clearAlert(human);
+    Object.assign(human, {
+      waypoint: 1, waitUntil: 0.8 + i * 0.5, target: null, investigate: null, stunUntil: 0, slipGrace: 0,
+      stunKind: '', path: [], pathVersion: -1, lostAt: 0, stuckFor: 0, walkPhase: 0
+    });
+    drawCone(human);
+  });
+  for (const item of loot) {
+    const original = LOOT.find(entry => entry.id === item.id);
+    Object.assign(item, {
+      x: original.x, z: original.z, locked: typeof item.home === 'string', stashed: false,
+      surface: typeof item.home === 'string' ? null : item.home, carriers: [], leader: null
+    });
+  }
+  active = dogs[0];
+  updateLoot(0);
+  updateControls();
+  renderDirty = true;
+}
+function pause() {
+  if (mode !== 'playing') return;
+  mode = 'paused';
+  keys.clear();
+  $('eyebrow').textContent = 'Thanksgiving heist';
+  $('title').textContent = 'On hold';
+  $('intro').textContent = 'The kitchen can wait.';
+  $('result').hidden = $('briefing').hidden = true;
+  $('start').textContent = 'Resume';
+  $('overlay').hidden = false;
+  $('controls').hidden = true;
+  $('hint').hidden = true;
+}
+function start() {
+  if (mode === 'loading' || mode === 'playing' || mode === 'error') return;
+  unlockSound();
+  const resume = mode === 'paused';
+  mode = 'playing';
+  if (!resume) reset();
+  $('overlay').hidden = true;
+  $('controls').hidden = false;
+  $('start').blur();
+  if (!resume) say('Swipe the feast and bring it to the fort.', 3.5);
+}
+$('start').addEventListener('click', start);
+$('pause').addEventListener('click', pause);
+$('mute').addEventListener('click', () => {
+  muted = !muted;
+  if (!muted) unlockSound();
+  const title = muted ? 'Unmute sound' : 'Mute sound';
+  $('mute').title = title;
+  $('mute').setAttribute('aria-label', title);
+  $('mute').textContent = muted ? '×♪' : '♪';
+  $('mute').blur();
+});
+const abilityKeys = [[' '], ['q', 'f', 'r'], ['q', 'f']];
+const gameKeys = new Set(['1', '2', '3', 'e', 'x', 'q', 'f', 'r', ' ', 'w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright']);
+addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const key = event.key.toLowerCase();
+  if (key === 'escape' && !event.repeat) {
+    if (mode === 'paused') start();
+    else pause();
+    return;
+  }
+  if (key === 'enter' && mode !== 'playing' && !event.repeat) {
+    event.preventDefault();
+    start();
+    return;
+  }
+  if (mode !== 'playing' || !gameKeys.has(key)) return;
+  event.preventDefault();
+  keys.add(key);
+  if (event.repeat) return;
+  if (key === '1' || key === '2' || key === '3') {
+    selectDog(Number(key) - 1);
+    return;
+  }
+  if (active.timeout > elapsed || active.jump) return;
+  if (key === 'e') interact(active);
+  else if (key === 'x' && active.carried) {
+    drop(active.carried);
+    say('Loot set down.');
+  } else if (abilityKeys[active.index].includes(key)) ability(active, key);
+});
+addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+function resize() {
+  const aspect = innerWidth / innerHeight;
+  const half = Math.max(10.25, 14.25 / aspect);
+  camera.left = -half * aspect;
+  camera.right = half * aspect;
+  camera.top = half;
+  camera.bottom = -half;
+  camera.position.copy(cameraFocus).add(cameraOffset);
+  camera.lookAt(cameraFocus);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  renderer.setSize(innerWidth, innerHeight);
+  renderDirty = true;
+}
+resize();
+addEventListener('resize', resize);
+const clock = new THREE.Clock();
+renderer.shadowMap.needsUpdate = true;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (mode === 'playing' && dt > 0) {
+    elapsed += dt;
+    updateDogs(dt);
+    for (const human of humans) {
+      updateHuman(human, dt);
+      if (mode !== 'playing') break;
+    }
+    if (mode === 'playing') {
+      updateLoot(dt);
+      updateEffects(dt);
+      if (mode === 'playing' && elapsed >= TIME_LIMIT) finish('late');
+    }
+    if (elapsed >= uiDelay) {
+      uiDelay = elapsed + 0.11;
+      updateHUD();
+      if (mode === 'ended') $('toast').hidden = true;
+    }
+    if (elapsed >= coneDelay) {
+      coneDelay = elapsed + 0.031;
+      for (const human of humans) drawCone(human);
+    }
+    renderDirty = true;
+  }
+  if (renderDirty) {
+    renderDirty = false;
+    placeLabels();
+    effect.render(scene, camera);
+  }
+});
+Promise.all(DOGS.map(loadDog)).then(list => {
+  dogs.push(...list);
+  for (const dog of dogs) $('pack').appendChild(dog.button);
+  mode = 'ready';
+  reset();
+  $('start').disabled = false;
+  $('start').textContent = 'Start the heist';
+}).catch(error => {
+  mode = 'error';
+  $('start').textContent = 'Could not load the dogs';
+  $('intro').textContent = error.message;
+  console.error(error);
+});
+</script>
+</body>
+</html>

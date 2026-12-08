@@ -1,0 +1,1672 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#193a30">
+<title>Lost Dogs · A Woodland Survival Game</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23193a30'/%3E%3Cpath fill='%23ffe398' d='m16 4 7 10h-4l7 9h-8v5h-4v-5H6l7-9H9Z'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #273c30;
+    --muted: #506453;
+    --paper: #fbf4dc;
+    --line: #c7c9a7;
+    --forest: #193a30;
+    --lemon: #ffe398;
+    --serif: Georgia, 'Times New Roman', serif;
+    font: 15px/1.35 system-ui, sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; background: #9cc99f; color: var(--ink); overflow: hidden; }
+  canvas { display: block; }
+  #world { position: fixed; inset: 0; }
+  button { font: inherit; cursor: pointer; color: inherit; }
+  button:focus-visible { outline: 3px solid #a34b24; outline-offset: 3px; }
+  button:disabled { cursor: default; }
+  [hidden] { display: none !important; }
+  kbd {
+    display: inline-grid; place-items: center; min-width: 23px; height: 23px; padding: 0 5px;
+    border: 1px solid #b4ba98; border-bottom-width: 2px; border-radius: 5px;
+    background: #fffbee; color: var(--ink); font: 700 11px/1 system-ui, sans-serif;
+  }
+  h1, h2, p { margin: 0; }
+  .panel {
+    border: 1px solid var(--line); border-radius: 16px; background: var(--paper);
+    box-shadow: 0 4px 0 #233b2c29, 0 10px 28px #18342829;
+  }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .readout {
+    position: absolute; top: 22px; left: 24px; width: 224px; padding: 12px 16px 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; font: 700 25px/1 var(--serif); }
+  .brand .paw { width: 23px; height: 23px; color: #607d56; }
+  .meter { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; margin-top: 7px; font-size: 12px; font-weight: 650; }
+  .meter output { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .track { grid-column: 1 / -1; height: 6px; border-radius: 5px; overflow: hidden; background: #e3dfc6; }
+  .track span { display: block; height: 100%; width: 100%; border-radius: inherit; background: var(--bar); }
+  .meter[data-low] { color: #943c28; }
+  .meter[data-low] .track { background: #e7bfa9; }
+  #condition { color: #943c28; font-size: 11px; font-weight: 700; margin-top: 8px; }
+
+  .time { position: absolute; top: 22px; right: 24px; min-width: 186px; padding: 11px 14px; }
+  .timehead { display: flex; gap: 12px; align-items: center; }
+  #phaseIcon {
+    display: grid; place-items: center; border-radius: 50%; width: 35px; height: 35px;
+    background: #edce78; font-size: 23px; line-height: 1;
+  }
+  .time.night #phaseIcon { background: #dae3ec; }
+  #day { display: block; font: 700 20px/1.1 var(--serif); }
+  #clock { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .rescue { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; color: var(--muted); font-size: 11px; }
+  .rescue b { color: var(--ink); }
+
+  .bottom { position: absolute; bottom: 20px; left: 24px; right: 24px; display: flex; align-items: end; justify-content: space-between; gap: 16px; }
+  .party { display: flex; gap: 6px; padding: 5px; width: max-content; }
+  .dog-button {
+    min-width: 104px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 7px;
+    background: none; border: 1px solid transparent; border-radius: 11px; padding: 7px 8px;
+    text-align: left; pointer-events: auto;
+  }
+  .dog-button:hover { background: #eee9ce; }
+  .dog-button[aria-pressed="true"] { background: #e6ebcb; border-color: #9fae79; }
+  .dog-button kbd { grid-row: span 2; }
+  .dog-button b { font: 700 17px/1 var(--serif); }
+  .dog-button small { font-size: 10px; color: var(--muted); }
+  .stash { padding: 8px 12px; margin-bottom: 8px; width: max-content; max-width: 100%; }
+  .stash-head { display: flex; align-items: baseline; gap: 9px; margin-bottom: 4px; }
+  .stash-head b { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+  #campStatus { font-size: 10px; color: var(--muted); }
+  .inventory { display: flex; gap: 11px; margin: 0; font-size: 11px; }
+  .inventory div { display: flex; align-items: baseline; gap: 4px; }
+  .inventory dd { margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .inventory dt { color: var(--muted); }
+  .inventory [data-item="sticks"]::before, .inventory [data-item="leaves"]::before,
+  .inventory [data-item="berries"]::before, .inventory [data-item="roots"]::before,
+  .inventory [data-item="bones"]::before {
+    content: ''; background: var(--item); display: inline-block; width: 7px; height: 7px; border-radius: 2px; transform: rotate(-16deg);
+  }
+  .help {
+    max-width: 247px; background: #193a30f0; color: #fff4d5; border: 1px solid #e7f4d339;
+    border-radius: 14px; padding: 9px 12px; box-shadow: 0 3px 0 #18342830;
+  }
+  .help-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 7px; font-size: 11px; }
+  .help-row + .help-row { margin-top: 5px; }
+  .help kbd { min-width: 19px; height: 19px; padding: 0 3px; }
+  .keys { display: inline-flex; gap: 2px; }
+  #toast, #prompt {
+    position: absolute; left: 50%; translate: -50% 0; text-align: center; width: max-content; max-width: min(440px, 70vw);
+    border-radius: 10px; box-shadow: 0 3px 12px #12282438; font-weight: 650;
+  }
+  #toast { top: 24px; background: var(--forest); color: #fff6d8; padding: 8px 14px; font-size: 13px; }
+  #prompt {
+    padding: 4px 9px; display: flex; align-items: center; gap: 6px; background: #fffae9; font-size: 12px;
+    border: 1px solid #87966d; translate: -50% -100%;
+  }
+  .overlay {
+    position: fixed; inset: 0; display: grid; align-items: center; padding: 28px max(28px, 7vw);
+    background: linear-gradient(90deg, #173a30c2, #234b333b 57%, #234b3314);
+  }
+  .title-card { position: relative; width: min(100%, 385px); padding: 28px 28px 25px; }
+  #titleMark { display: block; width: 66px; height: 61px; color: #547550; margin-bottom: 9px; }
+  .title-card h1 { font: 700 clamp(53px, 8vw, 83px)/.95 var(--serif); letter-spacing: -.07em; }
+  .title-card h1 span { display: block; color: #476a47; }
+  .title-card p { margin: 15px 0 0; color: var(--muted); max-width: 284px; }
+  .title-card .objective { color: var(--ink); font-size: 13px; }
+  .primary {
+    display: block; width: 100%; padding: 10px 14px; margin-top: 20px; border: 1px solid #17382d; border-radius: 9px;
+    background: #2d5440; color: #fff6db; font-weight: 700; box-shadow: 0 3px 0 #193a30;
+  }
+  .primary:hover:enabled { background: #3a694d; }
+  .primary:disabled { opacity: .65; }
+  .title-card small { display: block; margin-top: 11px; font-size: 11px; color: var(--muted); text-align: center; }
+  #craft, #ending { justify-items: center; padding: 20px; background: #142e26a3; }
+  .craft-card, .end-card { width: min(100%, 420px); padding: 20px; }
+  .craft-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .craft-heading h2, .end-card h2 { font: 700 33px/1.05 var(--serif); }
+  #closeCraft { background: transparent; border: 0; padding: 3px; font-size: 12px; }
+  #craftLocation, #endText { margin-top: 8px; color: var(--muted); font-size: 13px; }
+  #recipes { display: grid; gap: 7px; margin-top: 12px; }
+  .recipe {
+    display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px; width: 100%; text-align: left;
+    border: 1px solid #a7b38e; border-radius: 10px; background: #e9ebcd; padding: 9px;
+  }
+  .recipe:hover:enabled { background: #dae5ba; }
+  .recipe:disabled { background: #eeead7; border-color: #c9c7b0; }
+  .recipe b { display: block; font: 700 17px/1.1 var(--serif); }
+  .recipe small { display: block; color: var(--muted); margin-top: 3px; }
+  .recipe .cost { font-size: 11px; color: #3d5340; text-align: right; }
+  .recipe .symbol { font-size: 21px; text-align: center; }
+  @media (max-width: 720px) {
+    .readout { top: 12px; left: 12px; width: 157px; padding: 9px 11px; }
+    .brand { font-size: 20px; margin-bottom: 3px; }
+    .brand .paw { width: 19px; }
+    .time { top: 12px; right: 12px; min-width: 138px; padding: 8px 10px; }
+    .bottom { bottom: 12px; left: 12px; right: 12px; flex-wrap: wrap; gap: 6px; }
+    .stash { margin-bottom: 5px; }
+    .help { max-width: none; padding: 5px 8px; }
+    .help-row { display: inline-flex; margin: 0 6px 0 0 !important; }
+    .dog-button { min-width: 86px; gap: 0 4px; padding: 6px; }
+    #toast { top: 173px; }
+  }
+</style>
+</head>
+<body>
+<div id="world" aria-label="Woodland clearing"></div>
+<div id="hud" hidden>
+  <section class="panel readout" aria-label="Party meters">
+    <div class="brand">
+      <svg class="paw" viewBox="0 0 40 40" aria-hidden="true" fill="currentColor"><ellipse cx="10" cy="15" rx="4" ry="6" transform="rotate(-24 10 15)"/><ellipse cx="18" cy="10" rx="4" ry="6"/><ellipse cx="27" cy="12" rx="4" ry="6" transform="rotate(18 27 12)"/><ellipse cx="33" cy="21" rx="4" ry="5" transform="rotate(31 33 21)"/><path d="M9 30c0-4 7-11 11-11s10 8 10 12c0 7-8 3-10 3s-11 3-11-4Z"/></svg>
+      Lost Dogs
+    </div>
+    <div class="meter" data-meter="hunger" style="--bar:#cf844e"><span>Hunger</span><output></output><div class="track"><span></span></div></div>
+    <div class="meter" data-meter="warmth" style="--bar:#d7ab48"><span>Warmth</span><output></output><div class="track"><span></span></div></div>
+    <div class="meter" data-meter="spirits" style="--bar:#65976a"><span>Spirits</span><output></output><div class="track"><span></span></div></div>
+    <p id="condition" hidden>Struggling · needs are draining faster</p>
+  </section>
+  <section id="timePanel" class="panel time" aria-label="Time and rescue progress">
+    <div class="timehead"><span id="phaseIcon" aria-hidden="true">☀</span><div><b id="day"></b><div id="clock"></div></div></div>
+    <div class="rescue">Help Signal <b id="signal">0 / 3</b></div>
+  </section>
+  <div class="bottom">
+    <div>
+      <section class="panel stash" aria-label="Shared inventory">
+        <div class="stash-head"><b>Stash</b><span id="campStatus"></span></div>
+        <dl class="inventory">
+          <div data-item="sticks" style="--item:#90654b"><dt>Sticks</dt><dd>0</dd></div>
+          <div data-item="leaves" style="--item:#789651"><dt>Leaves</dt><dd>0</dd></div>
+          <div data-item="berries" style="--item:#a34767"><dt>Berries</dt><dd>0</dd></div>
+          <div data-item="roots" style="--item:#cb8c59"><dt>Roots</dt><dd>0</dd></div>
+          <div data-item="bones" style="--item:#c5ae76"><dt>Bones</dt><dd>0</dd></div>
+        </dl>
+      </section>
+      <nav class="panel party" aria-label="Choose a dog">
+        <button class="dog-button" data-dog="0" type="button"><kbd>1</kbd><b>Flynn</b><small>Cuddle</small></button>
+        <button class="dog-button" data-dog="1" type="button"><kbd>2</kbd><b>Winnie</b><small>Bark</small></button>
+        <button class="dog-button" data-dog="2" type="button"><kbd>3</kbd><b>Gus</b><small>Sniff</small></button>
+      </nav>
+    </div>
+    <aside class="help" aria-label="Keyboard controls">
+      <div class="help-row"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> / arrows to move</div>
+      <div class="help-row"><kbd>E</kbd> Gather / use <kbd>F</kbd> Dig <kbd>R</kbd> Eat</div>
+      <div class="help-row"><kbd>C</kbd> Craft <kbd>Q</kbd> <span id="abilityLabel">Cuddle</span></div>
+    </aside>
+  </div>
+  <div id="toast" role="status" hidden></div>
+  <div id="prompt" hidden><kbd></kbd><span></span></div>
+</div>
+<div id="intro" class="overlay">
+  <section class="panel title-card" aria-labelledby="title">
+    <svg id="titleMark" viewBox="0 0 74 69" aria-hidden="true">
+      <path fill="#ead69a" d="M8 53a30 30 0 1 1 57 0Z"/>
+      <path fill="currentColor" d="m24 6 12 20h-6l11 17h-8l10 12H6l10-12H9l10-17h-6Zm29 15 10 16h-5l10 15H39l9-15h-5Z"/>
+      <path fill="none" stroke="#78a391" stroke-width="3" stroke-linecap="round" d="M8 60h52m-40 6h29m16-6h3"/>
+    </svg>
+    <h1 id="title">Lost <span>Dogs</span></h1>
+    <p>The car door swung open at the campsite. Now Flynn, Winnie and Gus have to get through the woods together.</p>
+    <p class="objective"><strong>Survive three days</strong> or build a Help Signal so your family can find you.</p>
+    <button id="start" class="primary" type="button" disabled>Loading the dogs…</button>
+    <small id="loadNote">Keyboard controls · WASD or arrow keys</small>
+  </section>
+</div>
+<div id="craft" class="overlay" role="dialog" aria-modal="true" aria-labelledby="craftTitle" hidden>
+  <section class="panel craft-card">
+    <div class="craft-heading"><h2 id="craftTitle">Camp crafting</h2><button id="closeCraft" type="button"><kbd>C</kbd> Close</button></div>
+    <p id="craftLocation"></p>
+    <div id="recipes"></div>
+  </section>
+</div>
+<div id="ending" class="overlay" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden>
+  <section class="panel end-card"><h2 id="endTitle"></h2><p id="endText"></p><button id="restart" class="primary" type="button">Play again</button></section>
+</div>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+
+const $ = id => document.getElementById(id);
+const hud = $('hud');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.55));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('world').appendChild(renderer.domElement);
+const effect = new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.16, 0.11, 0.09] });
+
+const scene = new THREE.Scene();
+const skyDay = new THREE.Color(0xbadfbd);
+const skyNight = new THREE.Color(0x243654);
+const sky = skyDay.clone();
+scene.background = sky;
+scene.fog = new THREE.Fog(sky, 23, 50);
+const camera = new THREE.OrthographicCamera(-12, 12, 8, -8, 0.05, 85);
+const followPoint = new THREE.Vector3(0, 0, 0);
+const viewOffset = new THREE.Vector3(4.7, 10.6, 13.5);
+const north = new THREE.Vector2(-viewOffset.x, -viewOffset.z).normalize();
+const east = new THREE.Vector2(-north.y, north.x);
+const hemi = new THREE.HemisphereLight(0xeaf6ff, 0x7a9a5a, 1.2);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff3dd, 2.2);
+sun.position.set(-7, 12, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.025;
+Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 36 });
+scene.add(sun, sun.target);
+
+const ramp = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
+ramp.needsUpdate = true;
+const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
+
+const palette = new Map();
+function paint(color, ink = false) {
+  const key = color + ':' + ink;
+  if (!palette.has(key)) {
+    const material = toon(color);
+    material.userData.outlineParameters = ink ? { thickness: 0.0016, color: [0.12, 0.20, 0.15] } : { visible: false };
+    palette.set(key, material);
+  }
+  return palette.get(key);
+}
+function flat(color, extra = {}) {
+  const material = new THREE.MeshBasicMaterial({ color, ...extra });
+  material.userData.outlineParameters = { visible: false };
+  return material;
+}
+const geo = {
+  round: new THREE.SphereGeometry(1, 10, 7),
+  rock: new THREE.DodecahedronGeometry(1, 0),
+  col: new THREE.CylinderGeometry(0.77, 1, 1, 8),
+  pine: new THREE.ConeGeometry(1, 1, 9),
+  disk: new THREE.CircleGeometry(1, 40),
+  ring: new THREE.RingGeometry(0.82, 1, 36),
+  box: new THREE.BoxGeometry(1, 1, 1),
+  diamond: new THREE.OctahedronGeometry(1)
+};
+function mesh(parent, geometry, material, x, y, z, sx, sy, sz, shadow = false) {
+  const part = new THREE.Mesh(geometry, material);
+  part.position.set(x, y, z);
+  part.scale.set(sx, sy, sz);
+  part.castShadow = shadow;
+  part.receiveShadow = shadow;
+  parent.add(part);
+  return part;
+}
+function groupAt(parent, x, z, y = 0) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  parent.add(group);
+  return group;
+}
+function disk(parent, x, z, y, sx, sz, material, geometry = geo.disk) {
+  const part = mesh(parent, geometry, material, x, y, z, sx, sz, 1);
+  part.rotation.x = -Math.PI / 2;
+  part.receiveShadow = true;
+  return part;
+}
+function branch(parent, start, end, width, material, shadow = true) {
+  const from = new THREE.Vector3(...start);
+  const to = new THREE.Vector3(...end);
+  const middle = from.clone().lerp(to, 0.5);
+  const part = mesh(parent, geo.col, material, middle.x, middle.y, middle.z, width, from.distanceTo(to), width, shadow);
+  part.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize());
+  return part;
+}
+const TAU = Math.PI * 2;
+const clamp = THREE.MathUtils.clamp;
+let seed = 503;
+function rand() {
+  seed = seed * 16807 % 2147483647;
+  return seed / 2147483647;
+}
+const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const CAMP = { x: -0.8, z: 0.9 };
+const BED = { x: -3.25, z: 1.25 };
+const DEN = { x: -3.25, z: -1.25 };
+const SIGNAL = { x: 1.55, z: -0.65 };
+const obstacles = [];
+const WORLD_R = 13.4;
+const riverX = z => 9.35 + Math.sin(z * 0.28) * 1.12 + Math.sin(z * 0.54 + 0.5) * 0.45;
+
+// Clearing and stream
+const meadow = disk(scene, 0, 0, -0.035, 48, 48, paint(0x789569));
+disk(scene, -2, 1, -0.02, 17, 16.8, paint(0x8baa68));
+disk(scene, -0.6, 0.25, -0.008, 8.4, 7.2, paint(0xa0b870));
+meadow.receiveShadow = true;
+
+function ribbon(samples, width, height, material) {
+  const positions = [], indices = [];
+  for (let i = 0; i < samples.length; i++) {
+    const [x, z] = samples[i];
+    const [ax, az] = samples[Math.max(0, i - 1)];
+    const [bx, bz] = samples[Math.min(samples.length - 1, i + 1)];
+    const normal = new THREE.Vector2(bz - az, ax - bx).normalize().multiplyScalar(width / 2);
+    positions.push(x - normal.x, height, z - normal.y, x + normal.x, height, z + normal.y);
+    if (i) {
+      const v = 2 * i;
+      indices.push(v - 2, v, v - 1, v, v + 1, v - 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const strip = new THREE.Mesh(geometry, material);
+  strip.receiveShadow = true;
+  scene.add(strip);
+  return strip;
+}
+function samples(from, to, count, xFor) {
+  return Array.from({ length: count }, (_, i) => {
+    const z = THREE.MathUtils.lerp(from, to, i / (count - 1));
+    return [xFor(z), z];
+  });
+}
+ribbon(samples(-27, 28, 105, riverX), 3.0, -0.003, paint(0xbfc38e));
+ribbon(samples(-27, 28, 105, riverX), 2.42, 0.003, paint(0x53aab0));
+ribbon(samples(-27, 28, 105, z => riverX(z) + 0.49), 0.72, 0.007, paint(0x64b8bd));
+ribbon(samples(-27, 28, 105, z => riverX(z) - 0.9), 0.10, 0.008, paint(0xa4d4c8));
+const trail = samples(-13, 14, 52, z => CAMP.x + 0.23 * z + Math.sin(z * 0.41) * 1.35);
+ribbon(trail, 1.75, 0.006, paint(0xc1bb83));
+ribbon(trail, 1.07, 0.009, paint(0xd0c18f));
+disk(scene, CAMP.x, CAMP.z, 0.012, 3.1, 2.5, paint(0xcaba88));
+
+const waterGlints = [];
+const waterPaint = paint(0xb2e1d3);
+for (let i = 0; i < 40; i++) {
+  const z = -24 + rand() * 50;
+  const offset = (rand() - 0.5) * 1.85;
+  const part = disk(scene, riverX(z) + offset, z, 0.015, 0.018, 0.16 + rand() * 0.57, waterPaint);
+  waterGlints.push({ part, z, offset, speed: 0.23 + rand() * 0.2 });
+}
+for (let i = 0; i < 19; i++) {
+  const z = -17 + i * 1.82;
+  const side = i % 2 ? 1 : -1;
+  for (let tuft = 0; tuft < 3; tuft++) {
+    const x = riverX(z) + side * (1.25 + rand() * 0.25);
+    const blade = mesh(scene, geo.pine, paint(tuft % 2 ? 0x557f50 : 0x659050), x, 0.16, z + tuft * .1, .051, .53 + rand() * .18, .05);
+    blade.rotation.z = (rand() - 0.5) * .35;
+  }
+}
+
+function pine(x, z, size, color, solid = false) {
+  const tree = groupAt(scene, x, z);
+  tree.scale.setScalar(size);
+  tree.rotation.y = rand() * TAU;
+  mesh(tree, geo.col, paint(0x66503a), 0, 0.78, 0, 0.16, 1.57, 0.16, solid);
+  const top = new THREE.Color(color).lerp(new THREE.Color(0xb0c965), 0.24).getHex();
+  mesh(tree, geo.pine, paint(color, solid), 0, 1.62, 0, 0.94, 1.38, 0.9, solid);
+  mesh(tree, geo.pine, paint(color, solid), 0, 2.24, 0, 0.77, 1.32, 0.74, solid);
+  mesh(tree, geo.pine, paint(top, solid), 0, 2.86, 0, 0.57, 1.34, 0.57, solid);
+  if (solid) obstacles.push({ x, z, r: 0.34 * size });
+}
+function canopy(x, z, size, color, solid = false) {
+  const tree = groupAt(scene, x, z);
+  tree.scale.setScalar(size);
+  tree.rotation.y = rand() * TAU;
+  mesh(tree, geo.col, paint(0x796046), 0, 1.08, 0, .19, 2.16, .19, solid);
+  if (solid) branch(tree, [0, 1.1, 0], [.46, 1.85, .04], .09, paint(0x796046));
+  const light = new THREE.Color(color).lerp(new THREE.Color(0xd9dc7b), 0.36).getHex();
+  mesh(tree, geo.rock, paint(color, solid), -.48, 2.28, .1, .92, .89, .82, solid);
+  mesh(tree, geo.rock, paint(color, solid), .49, 2.4, 0, 1.0, .86, .89, solid);
+  mesh(tree, geo.rock, paint(light, solid), -.08, 2.92, -.03, .92, .9, .9, solid);
+  if (solid) obstacles.push({ x, z, r: .39 * size });
+}
+for (let i = 0; i < 72; i++) {
+  const angle = i / 72 * TAU + rand() * .07;
+  const radius = 14.8 + rand() * 9.2;
+  const x = Math.cos(angle) * radius;
+  const z = Math.sin(angle) * radius;
+  if (Math.abs(x - riverX(z)) < 2.4) continue;
+  const hue = [0x427455, 0x507e53, 0x638e56, 0x38684f][i % 4];
+  (i % 5 === 0 ? canopy : pine)(x, z, 0.88 + rand() * .93, hue);
+}
+const grove = [
+  [-7.7,-5.8,1.48],[-5.8,-8.6,1.26],[-3.2,-10.1,1.25],[0.2,-9.8,1.45],[4.5,-9.0,1.43],
+  [6.6,-7.1,1.12],[6.6,0.5,1.08],[7.1,5.7,1.15],[3.1,10.6,0.99],[-5.9,9.9,1.24],
+  [-8.5,4.4,1.1],[-10.2,0.6,1.3],[-9.1,-2.4,1.33],[1.8,-6.8,0.98],
+  [11.3,-5.7,1.48],[12.3,-2.2,1.5],[12.9,1.7,1.25],[13.9,6.8,1.36],[5.5,-3.9,0.82]
+];
+grove.forEach(([x, z, size], i) => (i % 4 === 0 || i % 4 === 2 ? canopy : pine)(
+  x, z, size, [0x52854f, 0x4c815b, 0x7b9d57, 0x558752][i % 4], true));
+
+function rock(x, z, size, solid = true) {
+  const part = mesh(scene, geo.rock, paint(0x899e88, solid), x, size * 0.27, z, size * 0.79, size * 0.51, size * 0.64, solid);
+  part.rotation.y = rand() * TAU;
+  if (solid) obstacles.push({ x, z, r: size * .52 });
+}
+for (const [x, z, s] of [[-6.7,-3.6,.84],[3.6,-3.2,.78],[4.7,4.9,.87],[-4.6,5.2,.8],[-9.4,2.4,.7],[-.8,-8.15,.7],[2.5,7.8,.67],[7.2,-7.8,.82]]) rock(x, z, s);
+for (let i = 0; i < 23; i++) {
+  const z = -17 + i * 1.5;
+  rock(riverX(z) + (i % 2 ? -1.39 : 1.33), z, .20 + rand() * .31, false);
+}
+function bush(parent, x, z, size, shade, berry = false) {
+  const g = groupAt(parent, x, z);
+  g.scale.setScalar(size);
+  mesh(g, geo.rock, paint(shade, berry), 0, .33, 0, .63, .49, .49, berry);
+  mesh(g, geo.rock, paint(shade, berry), -.38, .22, .03, .36, .29, .32, berry);
+  mesh(g, geo.rock, paint(shade, berry), .38, .23, -.07, .4, .29, .35, berry);
+  if (berry) {
+    for (const [bx, by, bz] of [[-.31,.51,.26],[.22,.59,.20],[.47,.37,.13],[-.44,.34,-.17],[.1,.72,-.15],[.25,.37,.42],[.32,.52,-.3]]) {
+      mesh(g, geo.round, paint(0xb74969, true), bx, by, bz, .115, .115, .115);
+    }
+  }
+  return g;
+}
+for (let i = 0; i < 27; i++) {
+  const angle = i / 27 * TAU + rand() * .24;
+  const radius = 8.7 + rand() * 6;
+  const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+  if (Math.abs(x - riverX(z)) > 2) bush(scene, x, z, .5 + rand() * .55, i % 2 ? 0x80a35b : 0x709854);
+}
+
+const dummy = new THREE.Object3D();
+function scatter(geometry, material, count, setTransform) {
+  const instanced = new THREE.InstancedMesh(geometry, material, count);
+  for (let i = 0; i < count; i++) {
+    setTransform(dummy, i);
+    dummy.updateMatrix();
+    instanced.setMatrixAt(i, dummy.matrix);
+  }
+  scene.add(instanced);
+}
+scatter(geo.pine, paint(0x739452), 235, object => {
+  const z = -16 + rand() * 32;
+  let x = -14 + rand() * 24;
+  if (Math.abs(x - riverX(z)) < 1.35) x -= 2.2;
+  const height = distance({ x, z }, CAMP) < 3.5 ? .09 : .18 + rand() * .21;
+  object.position.set(x, height * .36, z);
+  object.rotation.set(rand() * .27, rand() * TAU, rand() * .38 - .19);
+  object.scale.set(.046, height, .095);
+});
+for (const color of [0xffdf84, 0xffeed1, 0xe7a2ad]) {
+  scatter(geo.round, paint(color), 55, (object, i) => {
+    const center = [[-4.9,3.0],[3.5,1.6],[-3.9,-3.7],[5.8,4.2],[-6.8,-.4],[2.3,6.1]][i % 6];
+    const size = .042 + rand() * .026;
+    object.position.set(center[0] + (rand() - .5) * 2.2, .06, center[1] + (rand() - .5) * 2.05);
+    object.rotation.set(0, 0, 0);
+    object.scale.set(size, size * .65, size);
+  });
+}
+
+// Campsite and buildable structures
+const campFlag = groupAt(scene, -.68, -1.48);
+branch(campFlag, [0,0,0], [0,1.24,0], .062, paint(0x826246, true));
+const sign = mesh(campFlag, geo.box, paint(0xa46f47, true), 0, 1.02, .015, .85, .34, .075, true);
+sign.rotation.z = -.045;
+const bannerCanvas = document.createElement('canvas');
+bannerCanvas.width = 256;
+bannerCanvas.height = 96;
+const bannerInk = bannerCanvas.getContext('2d');
+bannerInk.font = 'bold 58px Georgia';
+bannerInk.fillStyle = '#f8e8bc';
+bannerInk.textAlign = 'center';
+bannerInk.textBaseline = 'middle';
+bannerInk.fillText('CAMP', 128, 51);
+const bannerTexture = new THREE.CanvasTexture(bannerCanvas);
+bannerTexture.colorSpace = THREE.SRGBColorSpace;
+mesh(sign, new THREE.PlaneGeometry(1, 1), flat(0xffffff, { map: bannerTexture, transparent: true }), 0, 0, .51, .84, .8, 1);
+
+const outlineLeaf = paint(0x859d4c, true);
+const wood = paint(0x9e754d, true);
+const paleWood = paint(0xc69c61);
+const mulch = paint(0xa88c62);
+const markerMaterial = flat(0xeccb78, { transparent: true, opacity: .60 });
+const campRing = new THREE.RingGeometry(.925, 1, 44);
+const markerBases = [BED, DEN, SIGNAL].map(({ x, z }, i) =>
+  disk(scene, x, z, .016, i === 1 ? 1.46 : 1.03, i === 1 ? 1.29 : .74, markerMaterial, campRing)
+);
+const structures = {
+  bed: groupAt(scene, BED.x, BED.z),
+  den: groupAt(scene, DEN.x, DEN.z),
+  signal: Array.from({ length: 3 }, () => groupAt(scene, SIGNAL.x, SIGNAL.z))
+};
+disk(structures.bed, 0, 0, .029, 1.02, .74, paint(0xb0a45e));
+for (let i = 0; i < 19; i++) {
+  const a = i / 19 * TAU;
+  const cushion = mesh(structures.bed, geo.round, paint([0xe3b963, 0xc69955, 0xd0ab62, 0xb3a251][i % 4], i % 3 === 0),
+    Math.cos(a) * .67, .095 + (i % 3) * .016, Math.sin(a) * .42, .37, .11, .23, true);
+  cushion.rotation.y = a;
+}
+mesh(structures.bed, geo.round, paint(0xe6c786, true), -.18, .136, -.05, .59, .145, .39, true);
+
+disk(structures.den, 0, 0.23, .025, 1.35, 1.15, paint(0x696244));
+for (const z of [-.74, .83]) {
+  branch(structures.den, [-1.35,.03,z], [0,1.94,z], .085, wood);
+  branch(structures.den, [1.35,.03,z], [0,1.94,z], .085, wood);
+}
+branch(structures.den, [0,1.87,-1.17], [0,1.87,1.02], .11, wood);
+for (let i = 0; i < 12; i++) {
+  const x = -.02 + i * .122;
+  const y = 1.81 - i * .148;
+  branch(structures.den, [-x, y, -.91], [-x, y, .91], .092, i % 3 ? wood : paleWood);
+  branch(structures.den, [x + .05, y, -.91], [x + .05, y, .91], .092, i % 3 ? wood : paleWood);
+}
+for (let i = 0; i < 9; i++) {
+  const x = -.94 + i * .235;
+  branch(structures.den, [x,0,-.9], [x,1.74 - Math.abs(x) * 1.18,-.9], .13, wood);
+}
+for (let i = 0; i < 8; i++) {
+  const z = -.8 + i * .217;
+  const leafRoof = mesh(structures.den, geo.round, paint(i % 2 ? 0x82914c : 0x919d55),
+    (i % 2 ? -.32 : .31), 1.49 + (i % 3) * .035, z, .42, .075, .30, true);
+  leafRoof.rotation.z = i % 2 ? .67 : -.67;
+}
+const denMat = disk(structures.den, 0, 0.73, .038, .8, .42, paint(0xc2a46b));
+denMat.rotation.z = .08;
+
+const signalColors = [0x9ea68a, 0xa2ac95, 0xbbc0a4];
+for (let i = 0; i < 12; i++) {
+  const a = i * TAU / 12;
+  mesh(structures.signal[0], geo.rock, paint(signalColors[i % 3], true), Math.cos(a) * .89,
+    .11, Math.sin(a) * .62, .18, .15, .16, true);
+}
+for (let i = 0; i < 6; i++) {
+  const a = i * TAU / 6;
+  branch(structures.signal[1], [Math.cos(a)*.7,.16,Math.sin(a)*.48],
+    [Math.cos(a)*.18,.77,Math.sin(a)*.15], .08, i % 2 ? wood : paleWood);
+}
+for (let i = 0; i < 6; i++) {
+  const a = i * TAU / 6;
+  mesh(structures.signal[1], geo.rock, outlineLeaf, Math.cos(a)*.33, .17, Math.sin(a)*.23, .29, .14, .22, true);
+}
+branch(structures.signal[2], [0,0,0], [0,2.13,0], .065, wood);
+const flag = mesh(structures.signal[2], geo.box, paint(0xe8a456, true), .47, 1.77, 0, .99, .49, .07, true);
+flag.rotation.z = -.065;
+for (const z of [-.043, .043]) {
+  const text = document.createElement('canvas');
+  text.width = 256;
+  text.height = 128;
+  const ink = text.getContext('2d');
+  ink.font = 'bold 64px Georgia';
+  ink.fillStyle = '#4c382e';
+  ink.textAlign = 'center';
+  ink.textBaseline = 'middle';
+  ink.fillText('HELP!', 128, 66);
+  const texture = new THREE.CanvasTexture(text);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const label = mesh(flag, new THREE.PlaneGeometry(1, 1), flat(0xffffff, { map: texture, transparent: true }),
+    0, 0, z / .07, .94, .94, 1);
+  if (z < 0) label.rotation.y = Math.PI;
+}
+
+// Forage sites and weather effects
+const resources = [];
+const resourceInfo = {
+  sticks: { label: 'Gather sticks', amount: 2, returnAfter: 77, marker: flat(0xf9d79a) },
+  leaves: { label: 'Gather leaves', amount: 2, returnAfter: 65, marker: flat(0xe9f7ac) },
+  berries: { label: 'Pick berries', amount: 2, returnAfter: 44, marker: flat(0xffb7bc) },
+  dirt: { label: 'Dig for treats', amount: 1, returnAfter: 76, marker: flat(0xf5d6aa) }
+};
+const scentMaterial = flat(0xffde77, { transparent: true, opacity: .95 });
+const resourcePositions = {
+  sticks: [[-2.25,2.85],[-3.85,-2.8],[2.7,2.8],[5.5,1.7],[-5.4,1.0],[-7.3,3.45],[-4.85,-6.7],[.5,-5.6],[3.1,-7.3],[6.35,-5.5],[6.9,3.6],[-5.1,7.3],[-1.9,9.1],[-9.6,-4.45]],
+  leaves: [[1.06,2.9],[-2.15,-2.8],[3.65,-1.0],[-5.2,-.6],[6.1,-.45],[-3.4,4.8],[1.6,-5.0],[-6.2,-4.9],[-7.25,6.3],[.16,8.3],[5.0,6.85],[4.95,-6.3],[-9.8,-4.9],[-1.45,-9.5]],
+  berries: [[-.55,4.0],[4.75,.38],[-4.8,2.56],[.72,-3.88],[-5.5,-3.6],[5.65,-4.9],[6.4,4.55],[-8.1,-1.43],[-1.95,6.75],[2.4,-8.5],[-6.8,6.6],[4.95,8.2]],
+  dirt: [[-1.3,2.6],[2.7,1.3],[-4.5,-.3],[3.2,5.7],[-3.15,-5.1],[6.6,-2.18],[-6.8,-2.0],[1.25,-7.0],[-7.9,1.5],[5.95,7.15]]
+};
+for (const [kind, locations] of Object.entries(resourcePositions)) {
+  locations.forEach(([x, z], index) => {
+    const pointerY = kind === 'berries' ? 1.02 : .53;
+    const group = groupAt(scene, x, z);
+    if (kind === 'sticks') {
+      branch(group, [-.42,.08,.16], [.42,.10,-.13], .057, wood);
+      branch(group, [-.34,.07,-.15], [.33,.08,.20], .055, paleWood);
+      branch(group, [.10,.09,-.02], [.37,.12,-.25], .036, wood);
+    } else if (kind === 'leaves') {
+      for (let i = 0; i < 5; i++) {
+        const leaf = mesh(group, geo.round, paint([0x97a948, 0xc2ad61, 0xb89950][i % 3], true),
+          Math.cos(i * 2.4) * .23, .055, Math.sin(i * 2.4) * .15, .224, .062, .10, true);
+        leaf.rotation.y = i * 2.4;
+      }
+    } else if (kind === 'berries') {
+      bush(group, 0, 0, .93, 0x65964e, true);
+    } else {
+      disk(group, 0, 0, .02, .51, .37, mulch);
+      for (let i = 0; i < 4; i++) {
+        const a = i * 1.7;
+        mesh(group, geo.rock, paint(0xb29c73), Math.cos(a) * .36, .04, Math.sin(a) * .28, .11, .067, .096);
+      }
+    }
+    const pointer = mesh(scene, geo.diamond, resourceInfo[kind].marker, x, pointerY, z, .095, .13, .095);
+    pointer.visible = false;
+    const isFood = kind === 'berries' || kind === 'dirt';
+    const scent = isFood ? disk(scene, x, z, .034, .76, .76, scentMaterial, geo.ring) : null;
+    if (scent) scent.visible = false;
+    const depleted = kind === 'berries' ? bush(scene, x, z, .76, 0x65894f) : null;
+    if (depleted) depleted.visible = false;
+    const hole = kind === 'dirt' ? disk(scene, x, z, .025, .29, .2, paint(0x766044)) : null;
+    if (hole) hole.visible = false;
+    resources.push({ x, z, kind, index, group, pointer, pointerY, scent, depleted, hole, readyAt: 0 });
+  });
+}
+
+function glowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 48;
+  const ink = canvas.getContext('2d');
+  const gradient = ink.createRadialGradient(24,24,0,24,24,24);
+  gradient.addColorStop(0, '#fff');
+  gradient.addColorStop(.25, '#fffc');
+  gradient.addColorStop(.5, '#fffc6480');
+  gradient.addColorStop(1, '#fffc6400');
+  ink.fillStyle = gradient;
+  ink.fillRect(0, 0, 48, 48);
+  return new THREE.CanvasTexture(canvas);
+}
+const fireflyCount = 37;
+const fireflyData = Array.from({ length: fireflyCount }, () => ({
+  x: -9 + rand() * 17, y: .2 + rand() * 1.1, z: -9 + rand() * 18, phase: rand() * TAU
+}));
+const fireflyPositions = new THREE.BufferAttribute(new Float32Array(fireflyCount * 3), 3);
+const fireflyColors = new THREE.BufferAttribute(new Float32Array(fireflyCount * 3), 3);
+const fireflyGeo = new THREE.BufferGeometry();
+fireflyGeo.setAttribute('position', fireflyPositions);
+fireflyGeo.setAttribute('color', fireflyColors);
+const fireflyMat = new THREE.PointsMaterial({
+  map: glowTexture(), color: 0xfff6a1, vertexColors: true, size: 13,
+  sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+});
+const fireflies = new THREE.Points(fireflyGeo, fireflyMat);
+fireflies.frustumCulled = false;
+scene.add(fireflies);
+const rainCount = 350;
+const rainPositions = new THREE.BufferAttribute(new Float32Array(rainCount * 6), 3);
+const rainGeo = new THREE.BufferGeometry();
+rainGeo.setAttribute('position', rainPositions);
+const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xc2e4ed, transparent: true, opacity: .50, depthWrite: false }));
+const drops = Array.from({ length: rainCount }, () => ({
+  x: (rand() - .5) * 22, y: rand() * 10, z: (rand() - .5) * 18
+}));
+rain.frustumCulled = false;
+scene.add(rain);
+
+const nightSky = new THREE.Scene();
+const moon = new THREE.Group();
+const crescent = new THREE.Shape();
+crescent.moveTo(.13, .48);
+crescent.bezierCurveTo(-.37, .56, -.67, .02, -.34, -.37);
+crescent.bezierCurveTo(-.10, -.65, .31, -.58, .48, -.18);
+crescent.bezierCurveTo(.15, -.36, -.13, -.12, -.15, .13);
+crescent.bezierCurveTo(-.16, .29, -.03, .42, .13, .48);
+const moonMat = flat(0xfff4c7, { transparent: true, depthWrite: false, depthTest: false, fog: false });
+mesh(moon, new THREE.ShapeGeometry(crescent, 24), moonMat, 0, 0, 0, 1.15, 1.15, 1);
+const starMat = flat(0xeef2cb, { transparent: true, depthWrite: false, depthTest: false, fog: false });
+const starShape = new THREE.Shape();
+starShape.moveTo(0, 1);
+starShape.lineTo(.18, .18);
+starShape.lineTo(.75, 0);
+starShape.lineTo(.18, -.18);
+starShape.lineTo(0, -1);
+starShape.lineTo(-.18, -.18);
+starShape.lineTo(-.75, 0);
+starShape.lineTo(-.18, .18);
+starShape.closePath();
+const starGeo = new THREE.ShapeGeometry(starShape);
+for (const [x, y, s] of [[-.66,.37,.088],[.66,.45,.121],[.86,.05,.071],[-.76,-.12,.055]]) {
+  mesh(moon, starGeo, starMat, x, y, 0, s, s, s);
+}
+nightSky.add(moon);
+
+const selection = disk(scene, 0, 0, .035, .69, .58, flat(0xffe397, { transparent: true, opacity: .83 }), geo.ring);
+const effects = [];
+function burst(x, z, color, count = 8) {
+  const energy = groupAt(scene, x, z, .23);
+  const material = flat(color, { transparent: true });
+  const shards = Array.from({ length: count }, (_, i) => {
+    const angle = TAU / count * i + rand() * .3;
+    const object = mesh(energy, geo.diamond, material, 0, 0, 0, .065, .08, .065);
+    return { object, vx: Math.cos(angle) * (.5 + rand()), vz: Math.sin(angle) * (.5 + rand()), vy: .55 + rand() * 1.2 };
+  });
+  effects.push({ group: energy, material, shards, time: 0, life: .61 });
+}
+function wave(x, z, color, radius) {
+  const group = groupAt(scene, x, z, .047);
+  const material = flat(color, { transparent: true, opacity: .9, depthWrite: false });
+  disk(group, 0, 0, 0, 1, 1, material, geo.ring);
+  effects.push({ group, material, radius, time: 0, life: .64 });
+}
+function updateEffects(dt) {
+  for (let i = effects.length - 1; i >= 0; i--) {
+    const fx = effects[i];
+    fx.time += dt;
+    const progress = fx.time / fx.life;
+    if (progress >= 1) {
+      fx.group.removeFromParent();
+      fx.material.dispose();
+      effects.splice(i, 1);
+      continue;
+    }
+    fx.material.opacity = 1 - progress;
+    if (fx.shards) {
+      for (const { object, vx, vz, vy } of fx.shards) {
+        object.position.set(vx * fx.time, vy * fx.time - fx.time * fx.time, vz * fx.time);
+        object.rotation.y += dt * 5;
+      }
+    } else {
+      fx.group.scale.setScalar(.09 + progress * fx.radius);
+    }
+  }
+}
+
+// Dogs and night visitors
+const SIZE = { Flynn: 1.0, Winnie: 0.95, Gus: 1.15 };
+const DOGS = [
+  { name: 'Flynn', start: [0.5, .95], pace: 1.89, ability: 'Cuddle', cooldown: 31 },
+  { name: 'Winnie', start: [-.65, .43], pace: 2.47, ability: 'Bark', cooldown: 7 },
+  { name: 'Gus', start: [-.98, 1.71], pace: 2.12, ability: 'Sniff', cooldown: 15 }
+];
+const WALK_SPEED = .34;
+const dogs = [];
+async function loadDog(spec) {
+  const { name, start } = spec;
+  const url = '../../models/' + name + '/Cartoon/anime/' + name + 'Anime.glb';
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(name + ' model returned HTTP ' + response.status);
+  const gltf = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
+  const root = gltf.scene;
+  root.traverse(object => {
+    if (!object.isMesh) return;
+    const src = object.material;
+    const material = src.name === 'Eye shine'
+      ? new THREE.MeshBasicMaterial({ color: 0xffffff })
+      : toon(src.color, { map: src.map || null });
+    if (['Eye shine', 'Ink line', 'Eye', 'Nose', 'Haw'].includes(src.name) || src.name.startsWith('Eyelid')) {
+      material.userData.outlineParameters = { visible: false };
+    }
+    material.name = src.name;
+    object.material = material;
+    object.castShadow = true;
+    object.frustumCulled = false;
+  });
+  const body = groupAt(scene, start[0], start[1]);
+  body.add(root);
+  const mixer = new THREE.AnimationMixer(root);
+  const actions = Object.fromEntries(gltf.animations.map(clip => [clip.name, mixer.clipAction(clip)]));
+  actions.Idle.play();
+  actions.Idle.time = rand() * 2;
+  return { ...spec, root, body, mixer, actions, current: actions.Idle, walkSpeed: WALK_SPEED * SIZE[name],
+    heading: -.95, radius: .35 * SIZE[name], pose: 0, abilityAt: 0, hop: 0 };
+}
+function play(dog, clip) {
+  const next = dog.actions[clip];
+  if (next === dog.current) return;
+  next.reset().play();
+  dog.current.crossFadeTo(next, .19, false);
+  dog.current = next;
+}
+
+function makeEnemy(kind) {
+  const raccoon = kind === 'raccoon';
+  const rig = groupAt(scene, 0, 0);
+  rig.visible = false;
+  const coat = paint(raccoon ? 0x829090 : 0x997f62, true);
+  const dark = paint(raccoon ? 0x434e57 : 0x68594d, true);
+  const cream = paint(raccoon ? 0xd1d2bb : 0xe2c6a1, true);
+  const eye = flat(0xffdc82);
+  mesh(rig, geo.round, coat, 0, .35, 0, .43, .28, .25, true);
+  mesh(rig, geo.round, coat, .35, .46, 0, .24, .22, .24, true);
+  mesh(rig, geo.round, cream, .5, .37, 0, raccoon ? .14 : .23, .11, .122, true);
+  mesh(rig, geo.round, dark, raccoon ? .62 : .70, .4, 0, .05, .055, .058, true);
+  const legs = [];
+  for (const side of [-1, 1]) {
+    const z = side * .16;
+    if (raccoon) {
+      mesh(rig, geo.round, cream, .28, .63, z, .10, .11, .075, true);
+      mesh(rig, geo.round, dark, .49, .49, z * 1.15, .12, .08, .071);
+    } else {
+      const ear = mesh(rig, geo.pine, dark, .28, .69, z, .107, .31, .10, true);
+      ear.rotation.z = .15;
+      mesh(rig, geo.round, cream, .35, .66, z, .055, .105, .056);
+    }
+    mesh(rig, geo.round, eye, .55, .5, z * 1.24, .026, .022, .027);
+    for (const x of [-.23, .22]) {
+      const leg = groupAt(rig, x, z, .29);
+      mesh(leg, geo.round, dark, 0, -.12, 0, .067, raccoon ? .16 : .19, .075);
+      legs.push(leg);
+    }
+  }
+  if (raccoon) {
+    for (let i = 0; i < 6; i++) {
+      mesh(rig, geo.round, i % 2 ? dark : coat, -.41 - i * .077, .34 + i * .018, -.033 * i,
+        .11, .15 - i * .01, .13 - i * .012, true);
+    }
+  } else {
+    const tail = mesh(rig, geo.round, dark, -.51, .34, -.025, .30, .095, .09, true);
+    tail.rotation.z = -.32;
+    rig.scale.setScalar(1.32);
+  }
+  return { kind, rig, legs, mode: 'away', spooked: 0, cooldownAt: 0, phase: rand() * TAU, heading: 0 };
+}
+const enemies = [makeEnemy('raccoon'), makeEnemy('coyote')];
+
+// Game state and interaction
+const stash = { sticks: 0, leaves: 0, berries: 0, roots: 0, bones: 0 };
+const meters = { hunger: 88, warmth: 86, spirits: 91 };
+const food = { berries: { gain: 20, name: 'berries' }, roots: { gain: 28, name: 'a root' }, bones: { gain: 36, name: 'a bone' } };
+const built = { bed: false, den: false, signal: 0 };
+const recipes = [
+  { key: 'bed', name: 'Leaf Bed', symbol: '❧', description: 'Lie down here to recover Warmth.', costs: [[0, 4]] },
+  { key: 'den', name: 'Stick Den', symbol: '⌂', description: 'Keeps the dogs safe from rain and night visitors.', costs: [[6, 4]] },
+  { key: 'signal', name: 'Help Signal', symbol: '⚑', description: 'Build the pile and raise a flag to get rescued.', costs: [[4, 4], [6, 4], [6, 6]] }
+];
+const DAY_LENGTH = 120;
+const NIGHT_START = 75;
+const DAY_TOTAL = 3;
+const keys = new Set();
+let mode = 'intro';
+let elapsed = 0;
+let activeIndex = 0;
+let active = null;
+let destination = '';
+let resting = false;
+let cuddle = null;
+let sniffUntil = 0;
+let toastUntil = 0;
+let uiAt = 0;
+let lastNight = false;
+let lastRain = false;
+
+const dogButtons = [...document.querySelectorAll('[data-dog]')];
+const meterUI = Object.fromEntries([...document.querySelectorAll('[data-meter]')].map(row =>
+  [row.dataset.meter, { row, output: row.querySelector('output'), fill: row.querySelector('.track span') }]));
+const stashUI = Object.fromEntries([...document.querySelectorAll('[data-item]')].map(row => [row.dataset.item, row.querySelector('dd')]));
+const promptKey = $('prompt').querySelector('kbd');
+const promptLabel = $('prompt').querySelector('span');
+const projectPoint = new THREE.Vector3();
+
+const position = dog => dog.body.position;
+const currentDay = () => Math.floor(elapsed / DAY_LENGTH) + 1;
+const dayTime = () => elapsed % DAY_LENGTH;
+const isNight = () => dayTime() >= NIGHT_START;
+function isRaining() {
+  const day = currentDay();
+  const time = dayTime();
+  return (day === 1 && time >= 59 && time < 69)
+    || (day === 2 && time >= 75 && time < 96)
+    || (day === 3 && time >= 32 && time < 53);
+}
+function sheltered(pos) {
+  return built.den && Math.abs(pos.x - DEN.x) <= .91 && pos.z > DEN.z - .69 && pos.z < DEN.z + .82;
+}
+function nearCamp() {
+  return distance(position(active), CAMP) <= 3.85;
+}
+function notify(message, duration = 3.1) {
+  $('toast').textContent = message;
+  $('toast').hidden = false;
+  toastUntil = elapsed + duration;
+}
+function changeMeter(key, amount) {
+  meters[key] = clamp(meters[key] + amount, 0, 100);
+}
+function refreshHUD() {
+  for (const [key, value] of Object.entries(meters)) {
+    const { row, output, fill } = meterUI[key];
+    row.toggleAttribute('data-low', value <= 24);
+    output.value = Math.ceil(value);
+    fill.style.width = value + '%';
+  }
+  $('condition').hidden = !Object.values(meters).some(value => value === 0);
+  for (const [key, count] of Object.entries(stash)) stashUI[key].textContent = count;
+  $('campStatus').textContent = sheltered(position(active)) ? 'Sheltered'
+    : nearCamp() ? 'At camp' : 'Foraging';
+  const night = isNight();
+  const raining = isRaining();
+  const minutes = (360 + Math.floor(dayTime() * 1440 / DAY_LENGTH)) % 1440;
+  const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
+  const mm = String(minutes % 60).padStart(2, '0');
+  $('timePanel').classList.toggle('night', night);
+  $('phaseIcon').textContent = raining ? '☂' : night ? '☾' : '☀';
+  $('day').textContent = 'Day ' + Math.min(currentDay(), DAY_TOTAL) + ' of ' + DAY_TOTAL;
+  $('clock').textContent = hh + ':' + mm + ' · ' + (raining ? 'Rain' : night ? 'Night' : 'Daylight');
+  $('signal').textContent = built.signal + ' / ' + structures.signal.length;
+  $('toast').hidden = elapsed >= toastUntil;
+  const cooldown = Math.max(0, Math.ceil(active.abilityAt - elapsed));
+  $('abilityLabel').textContent = active.ability + (cooldown ? ' · ' + cooldown + 's' : '');
+  dogButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === activeIndex)));
+}
+
+function canStand(x, z, radius) {
+  if (Math.hypot(x, z) > WORLD_R || x > riverX(z) - 1.17) return false;
+  if (built.den) {
+    const sideways = Math.abs(x - DEN.x), forward = z - DEN.z;
+    if (forward > -.92 && forward < .81 && sideways > .93 && sideways < 1.42) return false;
+    if (sideways < 1.37 && forward > -1.03 && forward < -.72) return false;
+  }
+  return !obstacles.some(obstacle => distance(obstacle, { x, z }) < obstacle.r + radius * .52);
+}
+function moveDog(dog, x, z, dt) {
+  if (!x && !z) return 0;
+  const pos = position(dog);
+  const startX = pos.x, startZ = pos.z;
+  const dx = x * dt, dz = z * dt;
+  if (canStand(pos.x + dx, pos.z + dz, dog.radius)) {
+    pos.x += dx;
+    pos.z += dz;
+  } else if (canStand(pos.x + dx, pos.z, dog.radius)) {
+    pos.x += dx;
+  } else if (canStand(pos.x, pos.z + dz, dog.radius)) {
+    pos.z += dz;
+  }
+  const moved = Math.hypot(pos.x - startX, pos.z - startZ);
+  const heading = moved > .0001 ? Math.atan2(startZ - pos.z, pos.x - startX) : Math.atan2(-z, x);
+  dog.heading += Math.atan2(Math.sin(heading - dog.heading), Math.cos(heading - dog.heading)) * Math.min(1, dt * 13);
+  return moved / dt;
+}
+function followTarget(dog, target, dt) {
+  const pos = position(dog);
+  const dx = target.x - pos.x, dz = target.z - pos.z;
+  const gap = Math.hypot(dx, dz);
+  if (gap < .08) return 0;
+  const speed = Math.min(gap / dt, dog === active ? dog.pace : Math.min(3.15, .65 + gap * 1.18));
+  const angle = Math.atan2(dz, dx);
+  for (const turn of [0, .65, -.65, 1.22, -1.22]) {
+    const vx = Math.cos(angle + turn);
+    const vz = Math.sin(angle + turn);
+    if (canStand(pos.x + vx * .25, pos.z + vz * .25, dog.radius)) {
+      return moveDog(dog, vx * speed, vz * speed, dt);
+    }
+  }
+  return 0;
+}
+function denTarget(pos, index) {
+  const doorway = DEN.z + 1.13;
+  const sideways = Math.abs(pos.x - DEN.x);
+  const behind = pos.z <= DEN.z - .72;
+  if ((sideways > .91 || behind) && pos.z < DEN.z + .99) {
+    const x = DEN.x + (pos.x <= DEN.x ? -1.57 : 1.57);
+    if (pos.z < DEN.z + .83 && Math.abs(pos.x - x) > .16) return { x, z: pos.z };
+    return { x, z: doorway };
+  }
+  if (pos.z > DEN.z + .83 && sideways > .74) return { x: DEN.x, z: doorway };
+  return { x: DEN.x + [0, -.63, .63][index], z: DEN.z + [.42, -.32, -.32][index] };
+}
+function steerDogs(dt, ambient) {
+  const down = (...keyNames) => keyNames.some(key => keys.has(key));
+  let left = 0, up = 0;
+  if (mode === 'playing') {
+    left = Number(down('d', 'arrowright')) - Number(down('a', 'arrowleft'));
+    up = Number(down('w', 'arrowup')) - Number(down('s', 'arrowdown'));
+  }
+  const pushing = left || up;
+  if (pushing) {
+    destination = '';
+    resting = false;
+    if (cuddle) {
+      cuddle = null;
+      notify('Cuddle ended. Keep Flynn still to stay together.');
+    }
+  }
+  if (mode === 'playing' && active && !pushing && destination === 'bed' && distance(position(active), BED) < .17) {
+    resting = true;
+    destination = '';
+    notify('Resting on the Leaf Bed · Warmth is recovering');
+  }
+  dogs.forEach((dog, i) => {
+    let speed = 0;
+    const pos = position(dog);
+    if (mode === 'playing') {
+      const leader = position(active);
+      if (dog === active) {
+        if (pushing) {
+          const pace = dog.pace / Math.hypot(left, up);
+          speed = moveDog(dog, pace * (left * east.x + up * north.x), pace * (left * east.y + up * north.y), dt);
+        } else if (destination === 'bed') {
+          speed = followTarget(dog, BED, dt);
+        } else if (destination === 'den') {
+          speed = followTarget(dog, denTarget(pos, 0), dt);
+        } else if (destination === 'exit') {
+          const exit = { x: DEN.x, z: DEN.z + 1.48 };
+          speed = followTarget(dog, exit, dt);
+          if (distance(pos, exit) < .12) destination = '';
+        }
+      } else if (destination !== 'exit' && (destination === 'den' || sheltered(leader))) {
+        speed = followTarget(dog, denTarget(pos, 1 + dogs.filter(other => other !== active).indexOf(dog)), dt);
+      } else if (sheltered(pos)) {
+        speed = followTarget(dog, { x: DEN.x, z: DEN.z + 1.19 }, dt);
+      } else {
+        const side = dogs.filter(other => other !== active).indexOf(dog) ? 1 : -1;
+        const back = cuddle ? .17 : .87;
+        const spacing = cuddle ? .67 : .67 + (side > 0 ? .10 : 0);
+        const target = {
+          x: leader.x - Math.cos(active.heading) * back + Math.sin(active.heading) * spacing * side,
+          z: leader.z + Math.sin(active.heading) * back + Math.cos(active.heading) * spacing * side
+        };
+        const gap = distance(pos, target);
+        if (gap > (cuddle ? .12 : .39)) {
+          speed = followTarget(dog, canStand(target.x, target.z, dog.radius) ? target : leader, dt);
+        }
+      }
+    }
+    play(dog, speed > .12 ? 'Walk' : 'Idle');
+    dog.actions.Walk.timeScale = clamp(speed / dog.walkSpeed, .6, 4.4);
+    dog.mixer.update(dt);
+    const lay = (dog === active && resting) || (cuddle?.holding && mode === 'playing');
+    dog.pose = THREE.MathUtils.lerp(dog.pose, lay ? 1 : 0, Math.min(1, dt * 7));
+    dog.hop = Math.max(0, dog.hop - dt);
+    const hop = dog.hop ? Math.sin(Math.PI * Math.min(1, dog.hop / .42)) * .18 : 0;
+    dog.body.rotation.y = dog.heading + (dog.hop ? Math.sin(ambient * 29) * .052 : 0);
+    dog.body.position.y = hop + (dog === active && resting ? .10 * dog.pose : 0);
+    dog.body.scale.set(1 + dog.pose * .082, 1 - dog.pose * .38, 1 + dog.pose * .067);
+  });
+}
+
+function findAction(kind) {
+  const pos = position(active);
+  let best = null;
+  let shortest = 1.25;
+  function consider(action) {
+    const gap = distance(pos, action);
+    if (gap <= shortest) {
+      best = action;
+      shortest = gap;
+    }
+  }
+  for (const node of resources) {
+    if (node.readyAt > elapsed || (kind === 'f') !== (node.kind === 'dirt')) continue;
+    consider({ node, x: node.x, z: node.z, y: node.pointerY + .19, label: resourceInfo[node.kind].label });
+  }
+  if (kind === 'f') return best;
+  if (built.bed) consider({ ...BED, y: .55, label: resting ? 'Get up' : 'Lie on Leaf Bed', use: 'bed' });
+  if (built.den && distance(pos, { x: DEN.x, z: DEN.z + .48 }) < 1.74) {
+    const inside = sheltered(pos);
+    if (!best || inside) {
+      return { x: DEN.x, z: DEN.z + .56, y: 1.11, label: inside ? 'Leave Stick Den' : 'Enter Stick Den', use: 'den' };
+    }
+  }
+  return best;
+}
+function useNearby(kind) {
+  const action = findAction(kind);
+  if (!action) {
+    notify(kind === 'f' ? 'Find a bare dirt patch to dig.' : 'Move closer to a resource or shelter.');
+    return;
+  }
+  if (action.use === 'bed') {
+    if (resting || destination === 'bed') {
+      destination = '';
+      resting = false;
+    } else {
+      cuddle = null;
+      destination = 'bed';
+    }
+    return;
+  }
+  if (action.use === 'den') {
+    resting = false;
+    cuddle = null;
+    destination = sheltered(position(active)) ? 'exit' : 'den';
+    notify(destination === 'den' ? 'The pack is heading inside.' : 'The pack is leaving shelter.');
+    return;
+  }
+  const { node } = action;
+  const info = resourceInfo[node.kind];
+  node.readyAt = elapsed + info.returnAfter;
+  let item = node.kind;
+  if (item === 'dirt') {
+    const cycle = Math.floor(elapsed / info.returnAfter);
+    item = (node.index + cycle) % 3 === 1 ? 'bones' : 'roots';
+  }
+  stash[item] += info.amount;
+  active.hop = .42;
+  burst(node.x, node.z, node.kind === 'dirt' ? 0xd6ae72 : info.marker.color.getHex());
+  notify(node.kind === 'dirt' ? 'Dug up ' + food[item].name + ' · R to eat'
+    : '+' + info.amount + ' ' + item + (item === 'berries' ? ' · R to eat' : ''));
+  refreshHUD();
+}
+function eat() {
+  const item = Object.keys(food).find(key => stash[key] > 0);
+  if (!item) {
+    notify('Find berries or dig up a treat first.');
+    return;
+  }
+  if (meters.hunger > 96) {
+    notify('The dogs are full. Save that food for later.');
+    return;
+  }
+  stash[item]--;
+  changeMeter('hunger', food[item].gain);
+  const pos = position(active);
+  burst(pos.x, pos.z, 0xf8b9b4, 6);
+  notify('Ate ' + food[item].name + ' · Hunger restored');
+  refreshHUD();
+}
+
+function setActive(index, silent = false) {
+  if (activeIndex === index && active) return;
+  activeIndex = index;
+  active = dogs[index];
+  destination = '';
+  resting = false;
+  cuddle = null;
+  if (!silent) notify(active.name + ' is leading · Q to ' + active.ability.toLowerCase());
+  refreshHUD();
+}
+function useAbility() {
+  const { ability, abilityAt, cooldown } = active;
+  const pos = position(active);
+  if (abilityAt > elapsed) {
+    notify(ability + ' is ready in ' + Math.ceil(abilityAt - elapsed) + 's.');
+    return;
+  }
+  if (ability === 'Cuddle') {
+    if (cuddle) return;
+    resting = false;
+    destination = '';
+    cuddle = { expires: elapsed + 4.5, holding: false };
+    notify('Stay still. Flynn is calling the other dogs over.');
+    wave(pos.x, pos.z, 0xf8b2a0, 2.8);
+    return;
+  }
+  active.abilityAt = elapsed + cooldown;
+  active.hop = .42;
+  if (ability === 'Sniff') {
+    sniffUntil = elapsed + 9;
+    wave(pos.x, pos.z, 0xf8dc80, 5);
+    notify('Gus found food scents · follow the golden markers');
+  } else {
+    let scared = 0;
+    wave(pos.x, pos.z, 0xffe7a7, 6.1);
+    burst(pos.x, pos.z, 0xffd98a, 11);
+    for (const enemy of enemies) {
+      if (enemy.mode === 'away' || distance(enemy.rig.position, pos) > 6.1) continue;
+      enemy.mode = 'flee';
+      enemy.spooked = elapsed + 5;
+      scared++;
+    }
+    notify(scared ? 'Winnie scared the night visitors away!' : 'Winnie barked · nearby animals will flee');
+  }
+}
+function updateCuddle(dt) {
+  if (!cuddle) return;
+  const pos = position(active);
+  if (!cuddle.holding && dogs.every(dog => distance(position(dog), pos) < 1.13)) {
+    cuddle.holding = true;
+    cuddle.expires = elapsed + 3.2;
+    active.abilityAt = elapsed + active.cooldown;
+    wave(pos.x, pos.z, 0xffc4a8, 1.7);
+    burst(pos.x, pos.z, 0xfcb4a8, 13);
+    notify('Cuddle pile · Warmth and Spirits are recovering', 3.2);
+  }
+  if (cuddle.holding) {
+    changeMeter('warmth', 10 * dt);
+    changeMeter('spirits', 11 * dt);
+  }
+  if (elapsed >= cuddle.expires) {
+    if (!cuddle.holding) notify('The dogs are too far apart for a cuddle.');
+    cuddle = null;
+  }
+}
+
+function refreshStructures() {
+  structures.bed.visible = built.bed;
+  structures.den.visible = built.den;
+  structures.signal.forEach((stage, i) => stage.visible = i < built.signal);
+  markerBases[0].visible = !built.bed;
+  markerBases[1].visible = !built.den;
+  markerBases[2].visible = built.signal === 0;
+}
+function showRecipes() {
+  const canBuild = nearCamp();
+  $('craftLocation').textContent = canBuild
+    ? 'Build with sticks and leaves from the shared stash.'
+    : 'Return to the camp sign to build.';
+  $('recipes').replaceChildren();
+  recipes.forEach((recipe, index) => {
+    const stage = recipe.key === 'signal' ? built.signal : Number(built[recipe.key]);
+    const cost = recipe.costs[stage];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'recipe';
+    button.disabled = !canBuild || !cost || stash.sticks < cost[0] || stash.leaves < cost[1];
+    const costText = cost ? [cost[0] && cost[0] + ' sticks', cost[1] && cost[1] + ' leaves'].filter(Boolean).join(' · ') : 'Built';
+    const description = recipe.description + (recipe.key === 'signal' ? ' ' + stage + ' of 3 stages built.' : '');
+    button.innerHTML = '<span class="symbol" aria-hidden="true">' + recipe.symbol + '</span><span><b>' + recipe.name
+      + '</b><small>' + description + '</small></span><span class="cost"><kbd>' + (index + 1) + '</kbd><br>' + costText + '</span>';
+    button.addEventListener('click', () => craft(recipe));
+    $('recipes').appendChild(button);
+  });
+}
+function toggleCraft() {
+  if (mode !== 'playing' && mode !== 'craft') return;
+  const opening = mode === 'playing';
+  mode = opening ? 'craft' : 'playing';
+  $('craft').hidden = !opening;
+  $('prompt').hidden = true;
+  keys.clear();
+  if (opening) {
+    showRecipes();
+    $('closeCraft').focus();
+  }
+}
+function craft(recipe) {
+  if (mode !== 'craft' || !nearCamp()) return;
+  const stage = recipe.key === 'signal' ? built.signal : Number(built[recipe.key]);
+  const cost = recipe.costs[stage];
+  if (!cost || stash.sticks < cost[0] || stash.leaves < cost[1]) return;
+  stash.sticks -= cost[0];
+  stash.leaves -= cost[1];
+  if (recipe.key === 'signal') built.signal++;
+  else built[recipe.key] = true;
+  const site = { bed: BED, den: DEN, signal: SIGNAL }[recipe.key];
+  burst(site.x, site.z, 0xffdf9a, 12);
+  refreshStructures();
+  if (built.signal >= structures.signal.length) {
+    endGame('signal');
+    return;
+  }
+  notify(recipe.key === 'signal' ? 'Help Signal · stage ' + built.signal + ' of 3' : recipe.name + ' built');
+  refreshHUD();
+  showRecipes();
+  $('closeCraft').focus();
+}
+
+function encounterPoint(pos, angle, range) {
+  for (let i = 0; i < 12; i++) {
+    const heading = angle + i * TAU / 12;
+    const point = { x: pos.x + Math.cos(heading) * range, z: pos.z + Math.sin(heading) * range };
+    if (canStand(point.x, point.z, .36) && !sheltered(point)) return point;
+  }
+  return CAMP;
+}
+function sendEnemyAway(enemy, cooldown) {
+  enemy.mode = 'away';
+  enemy.rig.visible = false;
+  enemy.cooldownAt = elapsed + cooldown;
+}
+function moveEnemy(enemy, target, speed, dt) {
+  const pos = enemy.rig.position;
+  const gap = distance(pos, target);
+  if (gap < .025) return;
+  const angle = Math.atan2(target.z - pos.z, target.x - pos.x);
+  let heading = angle;
+  const step = Math.min(gap, speed * dt);
+  for (const turn of [0, .55, -.55, 1.1, -1.1, 1.6, -1.6]) {
+    heading = angle + turn;
+    const x = pos.x + Math.cos(heading) * step, z = pos.z + Math.sin(heading) * step;
+    if (canStand(x, z, .22) && !sheltered({ x, z })) {
+      pos.x = x;
+      pos.z = z;
+      break;
+    }
+  }
+  const expected = -heading;
+  enemy.heading += Math.atan2(Math.sin(expected - enemy.heading), Math.cos(expected - enemy.heading)) * Math.min(1, dt * 9);
+  enemy.rig.rotation.y = enemy.heading;
+  enemy.rig.position.y = .013 + .039 * Math.abs(Math.sin(elapsed * 16 * speed));
+  enemy.legs.forEach((leg, i) => leg.rotation.z = Math.sin(elapsed * 11 * speed + (i === 0 || i === 3 ? 0 : Math.PI)) * .34);
+}
+function updateEnemies(dt) {
+  const leader = position(active);
+  const night = isNight();
+  for (const enemy of enemies) {
+    const raccoon = enemy.kind === 'raccoon';
+    const pos = enemy.rig.position;
+    if (!night) {
+      if (enemy.mode !== 'away') sendEnemyAway(enemy, 0);
+      continue;
+    }
+    const localNight = dayTime() - NIGHT_START;
+    if (enemy.mode === 'away') {
+      if (localNight < (raccoon ? 2 : 8) || elapsed < enemy.cooldownAt) continue;
+      const point = encounterPoint(leader, raccoon ? -2.24 : -.94, raccoon ? 5.8 : 7.15);
+      pos.set(point.x, 0, point.z);
+      enemy.mode = 'prowl';
+      enemy.rig.visible = true;
+      notify(raccoon ? 'A raccoon is sniffing around the stash.' : 'A coyote is prowling. Bark or head for the den.');
+    }
+    if (enemy.mode === 'flee') {
+      if (elapsed >= enemy.spooked || distance(pos, leader) >= 8.3) {
+        sendEnemyAway(enemy, raccoon ? 16 : 20);
+      } else {
+        const angle = Math.atan2(pos.z - leader.z, pos.x - leader.x);
+        moveEnemy(enemy, encounterPoint(pos, angle, 2.2), 3.55, dt);
+      }
+      continue;
+    }
+    const target = raccoon
+      ? (sheltered(leader) ? null : leader)
+      : dogs.map(position).filter(point => !sheltered(point)).sort((a, b) => distance(pos, a) - distance(pos, b))[0];
+    if (!target) {
+      const angle = elapsed * .41 + enemy.phase;
+      moveEnemy(enemy, { x: DEN.x + Math.cos(angle) * 3.7, z: DEN.z + Math.sin(angle) * 3.7 }, 1.16, dt);
+      continue;
+    }
+    const range = distance(pos, target);
+    const rushing = raccoon || range < 3.15 || Math.sin(elapsed * .58 + enemy.phase) > .33;
+    const approach = rushing ? target : {
+      x: target.x + Math.cos(elapsed * .52) * 2.9,
+      z: target.z + Math.sin(elapsed * .52) * 2.9
+    };
+    moveEnemy(enemy, approach, raccoon ? 1.75 : rushing ? 2.10 : 1.21, dt);
+    if (range > (raccoon ? .61 : .75)) continue;
+    if (raccoon) {
+      const item = ['berries', 'roots', 'bones', 'sticks', 'leaves'].find(key => stash[key] > 0);
+      if (item) {
+        stash[item]--;
+        changeMeter('spirits', -8);
+        notify('The raccoon stole ' + (item in food ? food[item].name : 'some ' + item) + '!');
+      } else {
+        notify('The raccoon checked the empty stash and bolted.');
+      }
+    } else {
+      changeMeter('spirits', -22);
+      changeMeter('warmth', -10);
+      const dog = dogs.find(member => position(member) === target);
+      if (dog) dog.hop = .42;
+      burst(target.x, target.z, 0xf89783, 7);
+      notify('The coyote startled ' + (dog?.name || 'the pack') + '! Warmth and Spirits dropped.');
+    }
+    enemy.mode = 'flee';
+    enemy.spooked = elapsed + 4.5;
+  }
+}
+function updateNeeds(dt) {
+  const pos = position(active);
+  const cold = isNight();
+  const inside = sheltered(pos);
+  const alone = dogs.every(dog => dog === active || distance(position(dog), pos) > 2.55);
+  const pressure = Object.values(meters).some(value => value === 0) ? 1.6 : 1;
+  changeMeter('hunger', -.32 * pressure * dt);
+  const warmthDrain = inside ? .06 : (cold ? .57 : .10) + (isRaining() ? .82 : 0);
+  changeMeter('warmth', ((resting ? 9 : 0) - warmthDrain * pressure) * dt);
+  changeMeter('spirits', -((cold ? .30 : .14) + (alone ? .65 : 0)) * pressure * dt);
+}
+function updatePrompt() {
+  if (mode !== 'playing') return;
+  const gathering = findAction('e'), digging = findAction('f');
+  const pos = position(active);
+  const eIsCloser = gathering && (!digging || distance(gathering, pos) <= distance(digging, pos));
+  const action = eIsCloser ? gathering : digging;
+  const prompt = $('prompt');
+  if (!action) {
+    prompt.hidden = true;
+    return;
+  }
+  projectPoint.set(action.x, action.y + .15, action.z).project(camera);
+  const x = (projectPoint.x * .5 + .5) * innerWidth;
+  const y = (.5 - projectPoint.y * .5) * innerHeight;
+  prompt.hidden = y < 84 || y > innerHeight - 110 || x < 60 || x > innerWidth - 60;
+  if (!prompt.hidden) {
+    prompt.style.left = x + 'px';
+    prompt.style.top = y + 'px';
+    const key = eIsCloser ? 'E' : 'F';
+    if (promptKey.textContent !== key) promptKey.textContent = key;
+    if (promptLabel.textContent !== action.label) promptLabel.textContent = action.label;
+  }
+}
+function updateResources(ambient) {
+  const pos = active ? position(active) : CAMP;
+  for (const node of resources) {
+    const ready = node.readyAt <= elapsed;
+    node.group.visible = ready || node.kind === 'dirt';
+    if (node.hole) node.hole.visible = !ready;
+    if (node.depleted) node.depleted.visible = !ready;
+    const sniffed = Boolean(node.scent && ready && elapsed < sniffUntil && distance(pos, node) < 12);
+    if (node.scent) node.scent.visible = sniffed;
+    node.pointer.visible = ready && (sniffed || (mode === 'playing' && distance(pos, node) < 2.45));
+    if (node.pointer.visible) {
+      node.pointer.position.y = node.pointerY + Math.sin(ambient * 3.6 + node.x + node.z) * .09 + (sniffed ? .32 : 0);
+      node.pointer.rotation.y = ambient * 2.1;
+      node.pointer.material = sniffed ? scentMaterial : resourceInfo[node.kind].marker;
+      node.pointer.scale.setScalar(sniffed ? .155 : .10);
+      if (node.scent) {
+        const size = .70 + Math.sin(ambient * 5 + node.x) * .10;
+        node.scent.scale.set(size, size, 1);
+      }
+    }
+  }
+}
+
+// Camera and lighting
+const dayHemi = new THREE.Color(0xeaf6ff);
+const nightHemi = new THREE.Color(0x91afe4);
+const daySun = new THREE.Color(0xfff3dd);
+const nightSun = new THREE.Color(0x93bdff);
+const cameraUp = new THREE.Vector3();
+const cameraRight = new THREE.Vector3();
+const moonPosition = new THREE.Vector3();
+function view(dt, reset = false) {
+  let x = CAMP.x, z = CAMP.z, y = .54;
+  if (mode === 'intro') {
+    x -= east.x * 3.58;
+    z -= east.y * 3.58;
+    y = .91;
+  } else if (active) {
+    const pos = position(active);
+    x = THREE.MathUtils.lerp(CAMP.x, pos.x, .64);
+    z = THREE.MathUtils.lerp(CAMP.z, pos.z, .64);
+  }
+  if (reset) followPoint.set(x, y, z);
+  else {
+    const speed = Math.min(1, dt * 4);
+    followPoint.x += (x - followPoint.x) * speed;
+    followPoint.y += (y - followPoint.y) * speed;
+    followPoint.z += (z - followPoint.z) * speed;
+  }
+  camera.position.copy(followPoint).add(viewOffset);
+  camera.lookAt(followPoint);
+  camera.updateMatrixWorld();
+}
+function resize() {
+  const aspect = innerWidth / innerHeight;
+  const halfHeight = Math.max(6.75, 6.8 / aspect);
+  camera.left = -halfHeight * aspect;
+  camera.right = halfHeight * aspect;
+  camera.top = halfHeight;
+  camera.bottom = -halfHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+function weather(dt, ambient) {
+  const time = dayTime();
+  const nightfall = THREE.MathUtils.smoothstep(time, 66, 91);
+  const sunrise = elapsed < DAY_LENGTH ? 0 : 1 - THREE.MathUtils.smoothstep(time, 0, 12);
+  const dark = Math.max(nightfall, sunrise * .82);
+  const raining = isRaining();
+  sky.copy(skyDay).lerp(skyNight, dark);
+  scene.fog.color.copy(sky);
+  hemi.color.copy(dayHemi).lerp(nightHemi, dark);
+  hemi.intensity = 1.2 - dark * .39 - (raining ? .1 : 0);
+  sun.color.copy(daySun).lerp(nightSun, dark);
+  sun.intensity = 2.2 - dark * 1.67 - (raining ? .22 : 0);
+  moon.visible = dark > .24;
+  if (moon.visible) {
+    cameraRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    cameraUp.setFromMatrixColumn(camera.matrixWorld, 1);
+    moonPosition.copy(followPoint).addScaledVector(cameraRight, camera.right * .37)
+      .addScaledVector(cameraUp, camera.top * .75).addScaledVector(viewOffset, -.48);
+    moon.position.copy(moonPosition);
+    moon.quaternion.copy(camera.quaternion);
+    moonMat.opacity = clamp((dark - .24) * 2, 0, .97);
+    starMat.opacity = moonMat.opacity * .89;
+  }
+  fireflies.visible = dark > .25 && !raining;
+  if (fireflies.visible) {
+    fireflyMat.opacity = clamp(dark, 0, .88);
+    for (let i = 0; i < fireflyCount; i++) {
+      const { x, y, z, phase } = fireflyData[i];
+      const t = ambient + phase;
+      fireflyPositions.setXYZ(i, x + Math.sin(t * .7) * .61, y + Math.sin(t * 1.11) * .23, z + Math.cos(t * .58) * .54);
+      const pulse = .16 + .84 * Math.pow((Math.sin(ambient * 2.9 + phase * 3) + 1) * .5, 3);
+      fireflyColors.setXYZ(i, pulse, pulse, pulse * .7);
+    }
+    fireflyPositions.needsUpdate = true;
+    fireflyColors.needsUpdate = true;
+  }
+  rain.visible = raining;
+  if (raining) {
+    for (let i = 0; i < rainCount; i++) {
+      const drop = drops[i];
+      drop.y = (drop.y - dt * 9.4 + 10) % 10;
+      const x = drop.x + followPoint.x, z = drop.z + followPoint.z;
+      rainPositions.setXYZ(i * 2, x + drop.y * .21, drop.y, z);
+      rainPositions.setXYZ(i * 2 + 1, x + drop.y * .21 - .075, drop.y - .37, z);
+    }
+    rainPositions.needsUpdate = true;
+  }
+  for (const glint of waterGlints) {
+    const z = -24 + ((glint.z + 24 + ambient * glint.speed) % 50);
+    glint.part.position.set(riverX(z) + glint.offset, .015, z);
+  }
+}
+
+function startGame() {
+  if (dogs.length !== DOGS.length) return;
+  elapsed = 0;
+  toastUntil = 0;
+  uiAt = 0;
+  lastNight = lastRain = false;
+  sniffUntil = 0;
+  destination = '';
+  resting = false;
+  cuddle = null;
+  Object.assign(meters, { hunger: 88, warmth: 86, spirits: 91 });
+  for (const key of Object.keys(stash)) stash[key] = 0;
+  Object.assign(built, { bed: false, den: false, signal: 0 });
+  refreshStructures();
+  for (const node of resources) node.readyAt = 0;
+  for (const enemy of enemies) sendEnemyAway(enemy, 0);
+  for (const dog of dogs) {
+    dog.body.position.set(dog.start[0], 0, dog.start[1]);
+    dog.heading = -.95;
+    dog.pose = 0;
+    dog.abilityAt = 0;
+    dog.hop = 0;
+  }
+  updateEffects(1);
+  active = null;
+  setActive(0, true);
+  mode = 'playing';
+  keys.clear();
+  $('intro').hidden = true;
+  $('ending').hidden = true;
+  $('craft').hidden = true;
+  hud.hidden = false;
+  notify('Gather around camp. Night visitors come after sundown.', 4.5);
+}
+function endGame(result) {
+  mode = 'ending';
+  keys.clear();
+  $('craft').hidden = true;
+  $('prompt').hidden = true;
+  $('toast').hidden = true;
+  $('endTitle').textContent = result === 'lost' ? 'The pack ran out of steam' : 'You’re going home!';
+  $('endText').textContent = {
+    lost: 'Hunger, Warmth and Spirits reached zero. The woods got the better of the pack this time.',
+    signal: 'Your family spotted the Help Signal. Flynn, Winnie and Gus are safe together.',
+    survived: 'You kept the pack going for three days. Your family followed your pawprints back to camp.'
+  }[result];
+  refreshHUD();
+  $('toast').hidden = true;
+  $('ending').hidden = false;
+  $('restart').focus();
+}
+function simulate(dt) {
+  elapsed = Math.min(DAY_LENGTH * DAY_TOTAL, elapsed + dt);
+  const night = isNight(), raining = isRaining();
+  if (night && !lastNight) notify('Nightfall · raccoons and coyotes are coming.');
+  if (!night && lastNight && elapsed < DAY_LENGTH * DAY_TOTAL) notify('Daybreak · the night visitors have gone.');
+  if (raining && !lastRain) notify('It’s raining. A Stick Den will keep the pack dry.');
+  lastNight = night;
+  lastRain = raining;
+  updateNeeds(dt);
+  updateCuddle(dt);
+  updateEnemies(dt);
+  if (Object.values(meters).every(value => value === 0)) {
+    endGame('lost');
+  } else if (elapsed >= DAY_LENGTH * DAY_TOTAL) {
+    endGame('survived');
+  } else if (elapsed >= uiAt) {
+    refreshHUD();
+    uiAt = elapsed + .10;
+  }
+}
+
+const movementKeys = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
+addEventListener('keydown', event => {
+  const key = event.key.toLowerCase();
+  if (movementKeys.has(key) && mode === 'playing') {
+    keys.add(key);
+    event.preventDefault();
+    return;
+  }
+  if (event.repeat) return;
+  if ((key === 'c' || key === 'escape') && mode === 'craft') {
+    event.preventDefault();
+    toggleCraft();
+    return;
+  }
+  if (mode === 'craft' && /^[1-3]$/.test(key)) {
+    event.preventDefault();
+    craft(recipes[Number(key) - 1]);
+    return;
+  }
+  if (mode !== 'playing') return;
+  if (/^[1-3]$/.test(key)) setActive(Number(key) - 1);
+  else if (key === 'c') toggleCraft();
+  else if (key === 'e' || key === 'f') useNearby(key);
+  else if (key === 'q') useAbility();
+  else if (key === 'r') eat();
+});
+addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+addEventListener('resize', resize);
+$('start').addEventListener('click', startGame);
+$('restart').addEventListener('click', startGame);
+$('closeCraft').addEventListener('click', toggleCraft);
+dogButtons.forEach((button, i) => button.addEventListener('click', () => {
+  if (mode === 'playing') setActive(i);
+}));
+resize();
+view(0, true);
+refreshStructures();
+
+const frameClock = new THREE.Clock();
+let ambient = 0;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(frameClock.getDelta(), .095);
+  ambient += dt;
+  if (dogs.length) steerDogs(dt, ambient);
+  if (mode === 'playing') simulate(dt);
+  if (active && mode !== 'intro') {
+    const pos = position(active);
+    selection.position.set(pos.x, .036, pos.z);
+    selection.visible = !sheltered(pos);
+  } else {
+    selection.visible = false;
+  }
+  updateEffects(dt);
+  updateResources(ambient);
+  view(dt);
+  weather(dt, ambient);
+  updatePrompt();
+  effect.render(scene, camera);
+  if (moon.visible) {
+    renderer.autoClear = false;
+    renderer.render(nightSky, camera);
+    renderer.autoClear = true;
+  }
+});
+Promise.all(DOGS.map(loadDog)).then(list => {
+  dogs.push(...list);
+  $('start').textContent = 'Enter the clearing';
+  $('start').disabled = false;
+}).catch(error => {
+  $('start').textContent = 'Could not load the dogs';
+  $('loadNote').textContent = 'Serve the doggos root over HTTP and reload.';
+  console.error(error);
+});
+</script>
+</body>
+</html>
