@@ -37,6 +37,7 @@
   .driver b { font-size: 16px; line-height: 1.2; margin: 2px 0 3px; }
   .driver small { font-size: 11px; line-height: 1.2; }
   .driver kbd { float: right; font-size: 9px; }
+  .driver.friend { min-height: 0; padding: 6px 10px; } .driver.friend b { font-size: 14px; margin: 0 0 1px; }
   .action { border: 2px solid var(--ink); border-radius: 9px; background: var(--red); color: #fff9e7; font-weight: 900; padding: 11px 19px; box-shadow: 3px 4px 0 var(--ink); }
   .action:hover { background: #ca4034; }
   .action.secondary { background: var(--paper); color: var(--ink); }
@@ -207,6 +208,9 @@ body {touch-action:none;overscroll-behavior:none}
         <button class="driver" data-driver="0" aria-pressed="true"><kbd>1</kbd><b>Flynn</b><small>Red wagon<br>Heavy &amp; stable</small></button>
         <button class="driver" data-driver="1" aria-pressed="false"><kbd>2</kbd><b>Gus</b><small>Skateboard<br>Fast &amp; drifty</small></button>
         <button class="driver" data-driver="2" aria-pressed="false"><kbd>3</kbd><b>Winnie</b><small>Scooter<br>Quick &amp; twitchy</small></button>
+        <button class="driver friend" data-driver="3" aria-pressed="false"><kbd>4</kbd><b>Corgi</b><small>Wagon · Corgi dash</small></button>
+        <button class="driver friend" data-driver="4" aria-pressed="false"><kbd>5</kbd><b>Poodle</b><small>Scooter · Pom-pom hop</small></button>
+        <button class="driver friend" data-driver="5" aria-pressed="false"><kbd>6</kbd><b>Pug</b><small>Wagon · Snort</small></button>
       </div>
       <span class="field-label" id="modeLabel">How shall we play?</span>
       <div class="cards modes" role="radiogroup" aria-labelledby="modeLabel">
@@ -249,7 +253,7 @@ body {touch-action:none;overscroll-behavior:none}
     </div>
     <div class="settings" hidden><select id="eventType" aria-hidden="true" tabindex="-1"><option value="solo">Single race</option><option value="cup">Family Cup</option><option value="timetrial">Time trial</option><option value="online">Online lobby</option></select><select id="level" aria-hidden="true" tabindex="-1"><option>Puppy</option><option selected>Good Dog</option><option>Top Dog</option></select><select id="onlineCourse" aria-hidden="true" tabindex="-1"><option value="cup">Family Cup</option></select></div>
     <div id="touchHint">Drag to steer · Auto gas · Hold brake or steer + brake to drift</div>
-    <div class="controls"><span><kbd>1</kbd>–<kbd>3</kbd> Dog / track</span><span><kbd>Enter</kbd> Next</span><span><kbd>Esc</kbd> Back</span><span><kbd>H</kbd> Hats</span><span><kbd>WASD</kbd> Drive · <kbd>Shift</kbd> Drift · <kbd>Space</kbd> Item · <kbd>E</kbd> Move</span></div>
+    <div class="controls"><span><kbd>1</kbd>–<kbd>6</kbd> Dog</span><span><kbd>1</kbd>–<kbd>3</kbd> Track</span><span><kbd>Enter</kbd> Next</span><span><kbd>Esc</kbd> Back</span><span><kbd>H</kbd> Hats</span><span><kbd>WASD</kbd> Drive · <kbd>Shift</kbd> Drift · <kbd>Space</kbd> Item · <kbd>E</kbd> Move</span></div>
   </div>
 </main>
 <section id="hud" aria-label="Race HUD" hidden>
@@ -305,7 +309,7 @@ const wrap = (x, period) => (x % period + period) % period;
 const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const damp = (value, target, rate, dt) => mix(value, target, 1 - Math.exp(-rate * dt));
 const headingTo = (dx, dz) => Math.atan2(-dz, dx);
-const SIZE = { Flynn: 1.0, Winnie: 0.95, Gus: 1.15 };
+const SIZE = { Flynn: 1.0, Winnie: 0.95, Gus: 1.15, Corgi: .95, Poodle: .95, Pug: .95 };
 const DRIVERS = [
   { name: 'Flynn', color: 0xd74d40, ride: 'wagon', speed: 21.0, accel: 10.5, steer: 1.48, grip: 8.4, weight: 1.25, deck: .72 },
   { name: 'Gus', color: 0x795bd5, ride: 'board', speed: 24.2, accel: 11.9, steer: 1.73, grip: 5.0, weight: 1, deck: .54 },
@@ -1748,7 +1752,7 @@ function showMenu() {
 }
 function updateLineup(dt) {
   const slots = [[-23.95, 60.8],[-22.3, 58.25],[-24.45, 63.35]];
-  const order = [racers[selected], ...racers.slice(0, 3).filter(r => r !== racers[selected])];
+  const order = [racers[selected], ...racers.slice(0, 3).filter(r => r !== racers[selected])].slice(0, 3);
   for (const r of racers) r.root.visible = r.contact.visible = false;
   order.forEach((r, i) => {
     const [x, z] = slots[i];
@@ -2179,7 +2183,7 @@ function drive(r, input, dt) {
     if (Math.abs(along)<2.8 && Math.abs(z*Math.cos(pad.heading)+x*Math.sin(pad.heading))<pad.wide/2)
       groundY=pad.y+.06+1.25*(along+2.8)/5.6;
   }
-  if (r.projection.s>=crest && r.projection.s<crest+1 && !r.jumpLock && r.speed>16 && roadway) {
+  if (r.projection.s>=crest && r.projection.s<crest+1 && Math.abs(crest-launchS)>14 && !r.jumpLock && r.speed>16 && roadway) {   // v7.2: Beach's crest sat on the ramp and hopped karts over it
     r.air=.04; r.vertical=3; r.jumpLock=1;
   }
   r.y = groundY + r.air;
@@ -2525,24 +2529,88 @@ function music(){
   const t=audio.currentTime, final=player.laps===2, step=30/(track.bpm+(final?10:0));
   nextBeat=Math.max(nextBeat,t);
   if(snow){while(nextBeat<t+.09){festiveStep(musicBeat,nextBeat,step,final);nextBeat+=step;musicBeat++;}return;}
-  while(nextBeat<t+.09){
-    const i=musicBeat%8,root=track.key+[0,5,9,7][Math.floor(musicBeat/8)%4];
-    const lead=(beach?[4,7,9,0,12,9,7,2]:snow?[12,7,4,7,9,12,7,4]:[0,4,7,9,7,4,2,7])[i];
-    if(i%2===0||i===5) tone('triangle',hz(root-24+(i===6?7:0)),hz(root-24),nextBeat,step*.88,.071);
-    if(i%4===0) tone('sine',130,42,nextBeat,.14,.105);
-    if(i%4===2) tone('triangle',230,73,nextBeat,.073,.085);
-    tone('square',3100,1500,nextBeat,.026,.009);
-    if(i!==3 || final) tone('triangle',hz(root+lead),hz(root+lead),nextBeat,step*.88,.047);
-    if(final && i%2) tone('sine',hz(root+lead+12),hz(root+lead+12),nextBeat,.12,.027);
-    nextBeat+=step;musicBeat++;
+  while(nextBeat<t+.09){popStep(musicBeat,nextBeat,step,final);nextBeat+=step;musicBeat++;}
+}
+// v7.2 race music: a real song form instead of one 8-note riff.  Each track has verse (A), chorus (B)
+// and breakdown (C) sections of 8 bars (a 4-bar tune played twice, the repeat with harmony and an
+// arpeggio), drum fills into each section, and noise-based kit.  The final lap keeps the tempo bump,
+// jumps straight to the chorus and modulates up a whole step.
+const SONGS={
+  meadow:{order:'ABACAB',bass:'bounce',
+    A:{roots:[0,7,9,5],tune:[[12,null,7,9,12,null,14,12],[11,null,7,null,14,12,11,7],[9,12,16,null,14,12,9,null],[5,9,12,14,12,9,7,null]]},
+    B:{roots:[5,7,4,9],tune:[[17,null,16,14,12,null,9,12],[14,null,11,14,19,null,17,14],[16,null,12,11,7,null,11,12],[16,14,12,9,12,null,null,null]]},
+    C:{roots:[9,5,0,7],tune:[[9,null,null,12,null,16,null,null],[12,null,null,9,null,17,null,null],[16,null,null,12,null,19,null,null],[14,null,19,null,17,14,11,7]]}},
+  beach:{order:'ABCAB',bass:'surf',
+    A:{roots:[0,5,7,5],tune:[[12,null,12,14,null,16,null,12],[17,null,16,null,14,12,null,9],[14,null,14,16,null,17,null,19],[17,16,14,null,12,null,null,null]]},
+    B:{roots:[9,5,0,7],tune:[[16,null,12,null,16,17,16,12],[17,null,12,null,9,null,12,14],[16,19,16,12,null,7,9,12],[14,null,11,null,14,null,19,null]]},
+    C:{roots:[2,7,4,9],tune:[[14,17,21,17,14,null,null,null],[19,17,14,11,null,null,7,null],[16,19,23,19,16,null,null,null],[21,19,16,12,null,null,16,14]]}}
+};
+const MINOR_ROOTS=new Set([2,4,9]);
+let songBar=0,songFinal=false,kitNoise=null;
+function kit(t,type,freq,volume,length){
+  if(!kitNoise){
+    const count=Math.ceil(audio.sampleRate*.25);kitNoise=audio.createBuffer(1,count,audio.sampleRate);
+    const data=kitNoise.getChannelData(0);let n=2207;
+    for(let i=0;i<count;i++){n=n*16807%2147483647;data[i]=n/1073741824-1;}
   }
+  const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),env=audio.createGain();
+  src.buffer=kitNoise;filter.type=type;filter.frequency.value=freq;filter.Q.value=type==='bandpass'?.9:.7;
+  env.gain.setValueAtTime(volume,t);env.gain.exponentialRampToValueAtTime(.0001,t+length);
+  src.connect(filter).connect(env).connect(audio.destination);src.start(t);src.stop(t+length+.02);
+}
+function popStep(beat,t,step,final){
+  const song=SONGS[trackId]||SONGS.meadow, i=beat%8;
+  if(i===0){
+    if(beat===0){songBar=0;songFinal=false;}
+    else songBar++;
+    if(final && !songFinal){songFinal=true;songBar=0;}   // last lap: straight to the chorus
+  }
+  const order=songFinal?'BCBB':song.order, sectionIndex=Math.floor(songBar/8)%order.length;
+  const name=order[sectionIndex], sec=song[name], bar=songBar%8, phraseBar=bar%4, repeat=bar>=4;
+  const lastBar=bar===7;
+  const key=track.key+(songFinal?2:0), chord=sec.roots[phraseBar], root=key+chord, third=MINOR_ROOTS.has(chord)?3:4;
+  const breakdown=name==='C', vol=songFinal?1.12:1;
+  // Drums
+  const fill=lastBar && i>=4;
+  if(!fill){
+    if(breakdown){ if(i===0 && bar%2===0) tone('sine',130,42,t,.16,.1); if(bar>=6 && i%2===0) kit(t,'bandpass',1900,.05+.012*i,.09); }
+    else {
+      if(i===0||i===4||(name==='B'&&i===7)||(song.bass==='surf'&&i===3)) tone('sine',135,42,t,.15,.11);
+      if(i===2||i===6) kit(t,'bandpass',1800,.085*vol,.13);
+    }
+  } else { kit(t,'bandpass',1500+180*i,.07,.08); kit(t+step/2,'bandpass',1700+180*i,.05,.07); tone('triangle',260-25*i,90,t,.09,.05); }
+  const hatVol=breakdown?.012:(i%2?.03:.018)*(name==='B'?1.25:1)*vol;
+  kit(t,'highpass',7800,hatVol,.035);
+  if(songFinal && !breakdown) kit(t+step/2,'highpass',8800,.014,.03);
+  if(i===0 && bar===0 && !breakdown) kit(t,'highpass',5200,.06,.5);   // crash into each section
+  // Bass
+  if(!breakdown || bar>=4){
+    if(song.bass==='bounce'){ if(i!==7) tone('triangle',hz(root-24+(i%2?12:0)),hz(root-24+(i%2?12:0)),t,step*.8,.075); }
+    else { const n=[0,null,0,7,null,7,12,null][i]; if(n!==null) tone('triangle',hz(root-24+n),hz(root-24+n),t,step*.9,.08); }
+  } else if(i===0) tone('triangle',hz(root-24),hz(root-24),t,step*7,.07);
+  // Chord stabs / pads
+  if(breakdown){ if(i===0) for(const n of [0,third,7]) tone('sine',hz(root+n),hz(root+n),t,step*7.5,.018); }
+  else if(song.bass==='surf' ? (i===2||i===6) : (i===3||i===7)) for(const n of [0,third,7]) tone('square',hz(root+12+n),hz(root+12+n),t,step*.45,.009);
+  // Lead: the tune, answered with a harmony a third above (diatonic-ish) on the repeat and in the chorus.
+  const note=sec.tune[phraseBar][i];
+  if(note!==null && !(fill && i>=6)){
+    const lead=song.bass==='surf'?'sine':'triangle', len=step*(song.bass==='surf'?.7:.9);
+    tone(lead,hz(key+note),hz(key+note),t,len,.05*vol);
+    if(song.bass==='surf') tone('sine',hz(key+note)*3.01,hz(key+note)*3.01,t,.06,.012);   // marimba click
+    if(repeat || name==='B') tone('triangle',hz(key+note+(name==='C'?-5:4)),hz(key+note+(name==='C'?-5:4)),t,len,.022*vol);
+    if(songFinal) tone('sine',hz(key+note+12),hz(key+note+12),t,.12,.02);
+  }
+  // Arpeggio sparkle on repeats and in the final lap.
+  if((repeat||songFinal) && !breakdown){ const n=[0,third,7,12][(i+(name==='B'?2:0))%4]; tone('sine',hz(root+24+n),hz(root+24+n),t+step/2,.08,.012); }
 }
 // Snowbell Village: sleigh bells, oom-pah bass and a glockenspiel tune over I–vi–IV–V.
 // Two alternating 4-bar phrases keep the loop from wearing thin; the final lap adds
 // a faster tempo, an octave sparkle and busier bells.
 const FESTIVE_TUNE=[
   [[4,7,12,null,11,12,7,null],[9,null,12,16,14,12,9,null],[9,12,14,null,12,9,5,null],[7,11,14,12,11,null,7,null]],
-  [[12,null,7,9,12,null,16,null],[16,14,12,null,9,null,12,null],[14,null,12,9,5,9,12,null],[11,null,14,null,19,17,14,null]]
+  [[12,null,7,9,12,null,16,null],[16,14,12,null,9,null,12,null],[14,null,12,9,5,9,12,null],[11,null,14,null,19,17,14,null]],
+  // v7.2 bridge: a slower, carol-like line so the loop breathes.
+  [[16,null,null,14,12,null,null,null],[12,null,null,16,19,null,null,null],[17,null,16,null,14,null,12,null],[14,null,null,null,11,null,7,null]]
 ];
 const FESTIVE_ROOTS=[0,-3,5,7], FESTIVE_THIRDS=[4,3,4,4];
 let bellNoise=null;
@@ -2562,7 +2630,7 @@ function glock(note,t,volume){
   tone('sine',hz(note)*4.07,hz(note)*4.07,t,.09,volume*.22);
 }
 function festiveStep(beat,t,step,final){
-  const i=beat%8, bar=Math.floor(beat/8)%4, phrase=Math.floor(beat/32)%2, key=track.key-12;
+  const i=beat%8, bar=Math.floor(beat/8)%4, phrase=[0,1,0,2][Math.floor(beat/32)%4], key=track.key-12+(final?2:0);
   const root=key+FESTIVE_ROOTS[bar];
   // Oom-pah: root on the beat, fifth on the off-beat.
   if(i%4===0) tone('triangle',hz(root-12),hz(root-12),t,step*1.6,.075);
@@ -2570,7 +2638,7 @@ function festiveStep(beat,t,step,final){
   if(i===2||i===6) for(const n of [0,FESTIVE_THIRDS[bar],7]) tone('triangle',hz(root+n),hz(root+n),t,step*.7,.017);
   if(i%4===0) tone('sine',120,45,t,.13,.08);
   // Sleigh bells on every eighth, accented on 2 and 4, shaken harder on the final lap.
-  sleighBell(t,i===2||i===6?.07:final?.04:.026);
+  if(phrase===2 && i%2) {} else sleighBell(t,i===2||i===6?.07:final?.04:.026);
   if(final && i%2) sleighBell(t+step/2,.022);
   const note=FESTIVE_TUNE[phrase][bar][i];
   if(note!==null){
@@ -2618,7 +2686,7 @@ addEventListener('keydown', event => {
       (!event.target.closest?.('button') || event.target.closest('.card,.driver') && !event.target.closest('#lobby'));
     if (advance) event.preventDefault();
     if (menuStep === 'main') {
-      if (['1','2','3'].includes(key)) selectDriver(Number(key)-1);
+      if (['1','2','3','4','5','6'].includes(key)) selectDriver(Number(key)-1);
       if (advance) chooseTrack();
     } else {
       if (['1','2','3'].includes(key) && !event.repeat && !$('tracks').hidden && mode === 'menu') { setTrack(courseOrder[Number(key)-1]); startChosen(); }
@@ -2666,7 +2734,7 @@ function goCourse(id){
   for(const [k,v] of Object.entries({track:id,driver:selected,grid:1,event:eventType,points:cupPoints.join(','),level:$('level').value}))url.searchParams.set(k,v);
   location.assign(url);
 }
-const moveName=r=>({Flynn:'Sad howl',Gus:'Drool slick',Winnie:'Judgey glare'}[r.driver.name]||'');
+const moveName=r=>({Flynn:'Sad howl',Gus:'Drool slick',Winnie:'Judgey glare',Corgi:'Corgi dash',Poodle:'Pom-pom hop',Pug:'Snort'}[r.driver.name]||'');
 const moveFx=[];
 function signature(r){
   if(!moveName(r))return;
@@ -2676,10 +2744,14 @@ function signature(r){
     return o!==r && !o.finished && !o.invulnerable && dx*Math.cos(r.angle)-dz*Math.sin(r.angle)>0 &&
       Math.abs(dx*Math.sin(r.angle)+dz*Math.cos(r.angle))<4 && Math.hypot(dx,dz)<32;
   }).sort((a,b)=>Math.hypot(a.x-r.x,a.z-r.z)-Math.hypot(b.x-r.x,b.z-r.z))[0];
-  if(r.driver.name==='Winnie' && !target){if(r===player)announce('Face a rival to glare');return;}
+  if((r.driver.name==='Winnie'||r.driver.name==='Pug') && !target){if(r===player)announce(r.driver.name==='Pug'?'Get close to snort':'Face a rival to glare');return;}
   r.cooldown=14;
   if(r.driver.name==='Flynn')r.invulnerable=2.5;
   if(r.driver.name==='Winnie')target.slow=2;
+  if(r.driver.name==='Pug' && Math.hypot(target.x-r.x,target.z-r.z)<16){target.spin=target.spinDuration=.7;}
+  else if(r.driver.name==='Pug'){r.cooldown=0;if(r===player)announce('Get close to snort');return;}
+  if(r.driver.name==='Corgi')r.boost=Math.max(r.boost,1.6);
+  if(r.driver.name==='Poodle' && r.air<=0){r.vertical=4.6;r.air=.05;r.jumpLock=.6;r.invulnerable=Math.max(r.invulnerable,1.1);}
   if(r.driver.name==='Gus'){
     const root=new THREE.Group();
     part(root,'ball',0x48c4ba,0,.06,0,3.5,.18,2.5);
@@ -2694,9 +2766,9 @@ function paintMove(r,target){
   if(r.driver.name==='Flynn' && audio && !musicMuted){tone('sine',240,390,audio.currentTime,.38,.035);tone('sine',390,160,audio.currentTime+.34,.88,.04);}
   if(r.driver.name==='Gus')return;
   const root=new THREE.Group();
-  if(target && r.driver.name==='Winnie'){
+  if(target && (r.driver.name==='Winnie'||r.driver.name==='Pug')){
     const length=Math.hypot(target.x-r.x,target.z-r.z);
-    part(root,'ball',0xcdf55b,length/2,1.4,0,length,.27,.32);
+    part(root,'ball',r.driver.name==='Pug'?0xf2e6c8:0xcdf55b,length/2,1.4,0,length,.27,.32);
     root.rotation.y=headingTo(target.x-r.x,target.z-r.z);
   }else{
     const ring=part(root,'hoop',0x99edff,0,.65,0,1,1,.7);
@@ -2707,7 +2779,7 @@ function paintMove(r,target){
 function animateMoves(dt){
   for(let i=moveFx.length-1;i>=0;i--){
     const f=moveFx[i];f.age+=dt;
-    if(f.r.driver.name==='Flynn'){f.root.scale.setScalar(1+8*f.age);f.root.position.set(f.r.x,f.r.y,f.r.z);}
+    if(!['Winnie','Pug'].includes(f.r.driver.name)){f.root.scale.setScalar(1+8*f.age);f.root.position.set(f.r.x,f.r.y,f.r.z);}
     if(f.age>.8 || mode!=='race'){scene.remove(f.root);moveFx.splice(i,1);}
   }
 }
@@ -2893,7 +2965,7 @@ function startTogether(){
   room.send({type:'start'});room.waiting=false;
 }
 function launchOnline(track,event,points){
-  const roster=event==='cup' && track!=='meadow' && window.familyRoom ? window.familyRoom.roster : Array.from({length:6},(_,i)=>members.find(m=>m.slot===i)?.dog??(i%3));
+  const roster=event==='cup' && track!=='meadow' && window.familyRoom ? window.familyRoom.roster : (()=>{const picked=new Set(members.map(m=>m.dog)),spare=[0,1,2,3,4,5].filter(d=>!picked.has(d));let k=0;return Array.from({length:6},(_,i)=>members.find(m=>m.slot===i)?.dog??(spare.length?spare[k++%spare.length]:i));})();
   // hats is optional: older clients ignore it and fall back to their own hat setting.
   const hats=event==='cup' && track!=='meadow' && window.familyRoom?.hats ? window.familyRoom.hats : Array.from({length:6},(_,i)=>members.find(m=>m.slot===i)?.hat??hatsOn);
   const msg={type:'circuit',round:netRound+1,track,event,points,level:$('level').value,roster,hats,humans:members.map(m=>m.slot)};
@@ -2904,7 +2976,7 @@ function acceptPacket(m,link){
   const room=window.familyRoom;
   if(!m || typeof m!=='object')return;
   if(mySlot===0){
-    if(m.type==='dog' && !room && [0,1,2].includes(m.dog)){const member=members.find(v=>v.slot===link.slot);if(member){member.dog=m.dog;if(typeof m.hat==='boolean')member.hat=m.hat;sendRoster();}}
+    if(m.type==='dog' && !room && [0,1,2,3,4,5].includes(m.dog)){const member=members.find(v=>v.slot===link.slot);if(member){member.dog=m.dog;if(typeof m.hat==='boolean')member.hat=m.hat;sendRoster();}}
     if(m.type==='ready' && m.round===netRound){readySlots.add(link.slot);startTogether();}
   }else{
     if(m.type==='seat'){mySlot=m.slot;roomCode=joining?.[joinIndex]??roomCode;roomSend({type:'dog',dog:selected,hat:hatsOn});showRoster();}
@@ -3173,7 +3245,7 @@ Promise.all(DRIVERS.slice(0, 3).map(loadDog)).then(assets => {
       look(view=null){cameraOverride=view;draw(fixedStep);return view;},
       racerPositions(){return racers.map(r=>{const p=r.root.getWorldPosition(new THREE.Vector3());return {name:r.driver.name,visible:r.root.visible,x:p.x,y:p.y,z:p.z,angle:r.root.rotation.y};});},
       moveFixture(){
-        grid.forEach(r=>r.cooldown=14);const rival=grid.find(r=>r!==player && !moveName(r)), back=player.driver.name==='Gus';
+        grid.forEach(r=>r.cooldown=14);const rival=grid.find(r=>r!==player && !['Flynn','Gus','Winnie'].includes(r.driver.name) && r.driver.name!==player.driver.name), back=player.driver.name==='Gus';
         const p=frame(player.projection.s+(back?-3:7),player.projection.offset);
         Object.assign(rival,{speed:0,fall:0,air:0,projection:closest(p.x,p.z),x:p.x,z:p.z,y:p.y,finished:0,invulnerable:0,slow:0,spin:0});
         player.angle=player.projection.heading;player.cooldown=0;
@@ -3196,7 +3268,7 @@ Promise.all(DRIVERS.slice(0, 3).map(loadDog)).then(assets => {
   showMenu();
   document.querySelectorAll('.event').forEach(el=>el.lastChild.textContent=' '+track.name);
   if(network){network.receive=receiveRace;if(verify)parent.fetchGrandPrix=window.fetchGrandPrix;}
-  if(params.has('grid')){selectDriver(clamp(Number(params.get('driver'))||0,0,2));startRace(); const url=new URL(location.href);url.searchParams.delete('grid');history.replaceState(null,'',url);network?.ready();}
+  if(params.has('grid')){selectDriver(clamp(Number(params.get('driver'))||0,0,5));startRace(); const url=new URL(location.href);url.searchParams.delete('grid');history.replaceState(null,'',url);network?.ready();}
 }).catch(error => {
   $('loadNote').textContent = 'Could not load the dogs. ' + error.message;
   console.error(error);
