@@ -841,7 +841,7 @@ const REGION_BOUNDS = { backyard: [-48, 48, -38, 62], forest: [-48, 48, -118, -4
 // =====================================================================================
 // Game state, dogs and player
 // =====================================================================================
-const SIZE = { Flynn: 1.0, Winnie: 0.95, Gus: 1.15 };
+const SIZE = { Flynn: 1.3, Winnie: 1.3, Gus: 1.15 };   // v3: model heights differ (Gus 1.22 m, Flynn .73, Winnie .59 at 1.0), so Flynn ~78% of Gus, Winnie ~85% of Flynn
 const DOG_ORDER = ['Flynn', 'Gus', 'Winnie'];
 const DOGS = {
   Flynn: { blurb: 'Old, sad and secretly speedy. Drifts round corners like a sofa on ice.', walk: 2.5, run: 6.4, accel: 2.4, hp: 1.0, bite: 0.95,

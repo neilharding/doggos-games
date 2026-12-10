@@ -309,7 +309,10 @@ const wrap = (x, period) => (x % period + period) % period;
 const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const damp = (value, target, rate, dt) => mix(value, target, 1 - Math.exp(-rate * dt));
 const headingTo = (dx, dz) => Math.atan2(-dz, dx);
-const SIZE = { Flynn: 1.0, Winnie: 0.95, Gus: 1.15, Corgi: .95, Poodle: .95, Pug: .95 };
+const SIZE = { Flynn: 1.3, Winnie: 1.3, Gus: 1.15,   // v7.6: Flynn ~78% of Gus height, Winnie ~85% of Flynn
+  Corgi: .95, Poodle: .95, Pug: .95 };
+// chase-camera framing per dog (tuned before the v7.6 resize; Flynn/Winnie nudged for their bigger bodies)
+const CAM_SIZE = { Flynn: 1.06, Winnie: 1.0, Gus: 1.15, Corgi: .95, Poodle: .95, Pug: .95 };
 const DRIVERS = [
   { name: 'Flynn', color: 0xd74d40, ride: 'wagon', speed: 24.2, accel: 11.9, steer: 1.73, grip: 5.0, weight: .95, deck: .72 },   // v7.3: real Flynn is the wild one
   { name: 'Gus', color: 0x795bd5, ride: 'board', speed: 21.0, accel: 10.5, steer: 1.48, grip: 8.4, weight: 1.3, deck: .54 },
@@ -2540,8 +2543,8 @@ function updateCamera(dt) {
   } else {
     cameraHeading = cameraSnap ? player.angle : cameraHeading + angleDiff(player.angle, cameraHeading) * (1 - Math.exp(-5.15 * dt));
     const dx = Math.cos(cameraHeading), dz = -Math.sin(cameraHeading);
-    const distance = (7.55 + 1.85*SIZE[player.driver.name]**2) * Math.tan(THREE.MathUtils.degToRad(32)) / Math.tan(THREE.MathUtils.degToRad(clamp(camera.fov,64,81)/2));
-    desiredCamera.set(player.x - dx * distance, player.y - player.air * .32 + 3.85 + 1.65*SIZE[player.driver.name]**3 + Math.sin(now*68)*(.028*Math.min(1,player.speed/24)+player.landing*.4), player.z - dz * distance);
+    const distance = (7.55 + 1.85*CAM_SIZE[player.driver.name]**2) * Math.tan(THREE.MathUtils.degToRad(32)) / Math.tan(THREE.MathUtils.degToRad(clamp(camera.fov,64,81)/2));
+    desiredCamera.set(player.x - dx * distance, player.y - player.air * .32 + 3.85 + 1.65*CAM_SIZE[player.driver.name]**3 + Math.sin(now*68)*(.028*Math.min(1,player.speed/24)+player.landing*.4), player.z - dz * distance);
     desiredLook.set(player.x + dx * 13, player.y - player.air * .7 + 2.65, player.z + dz * 13);
     const kick = player.impactRoll * 1.35;
     desiredCamera.x += -dz * kick + dx * player.impactPitch;
