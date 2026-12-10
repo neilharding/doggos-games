@@ -1089,8 +1089,12 @@ function trackFeature(p, heading, wide, ramp = false) {
 for (const [s,lane] of [[beach?46:snow?65:32,.8],[shortcutEnd+15,-1],[LENGTH-26,1]]) {
   const p=frame(s,lane); trackFeature(p,p.angle,5.6);
 }
-const mainRamp=frame(launchS);
-trackFeature(mainRamp,mainRamp.angle,5.8,true);
+// v7.8: the jump only fills the right half of the road. A boost pad lines it up, and the left half stays
+// flat with a row of item boxes just past the ramp, so drivers choose: big air or an item.
+const RAMP_LANE=2.2;
+const mainRamp=frame(launchS,RAMP_LANE);
+trackFeature(mainRamp,mainRamp.angle,4.3,true);
+{const p=frame(launchS-15,RAMP_LANE);trackFeature(p,p.angle,4.1);}
 const gatePoint=cutFrame(22,0),gateNext=cutFrame(23,0);
 const timberGate=new THREE.Group();
 timberGate.position.set(gatePoint.x,0,gatePoint.z);
@@ -1173,7 +1177,8 @@ function pickupBox(s, lane, i) {
   scene.add(g);
   boxes.push({ x: p.x, z: p.z, y: p.y, g, cooldown: 0, phase: i * 1.21 });
 }
-[53, shortcutEnd + 32, bridgeStart - 18, crest + 18, bankEnd + 4, LENGTH - 45].forEach((s, row) => {
+[53, shortcutEnd + 32, bridgeStart - 18, null, bankEnd + 4, LENGTH - 45].forEach((s, row) => {
+  if (s === null) { [-1.75,-3.35].forEach((lane, i) => pickupBox(launchS + 3.5, lane, row * 5 + i)); return; }   // v7.8: beside the ramp, not over it
   [-3,0,3].forEach((lane, i) => pickupBox(s, lane, row * 5 + i));
 });
 
@@ -1799,9 +1804,13 @@ function updateLineup(dt) {
   });
 }
 function pickup(r) {
-  if (eventType==='timetrial' || network?.client || r.item || r.fall || r.finished || r.air > 1.4) return;
+  if (eventType==='timetrial' || network?.client || r.fall || r.finished || r.air > 1.4) return;
   for (const box of boxes) {
     if (box.cooldown > 0 || (box.x - r.x) ** 2 + (box.z - r.z) ** 2 > 1.72 ** 2) continue;
+    if (r.item) {   // v7.8: one item at a time. Say so instead of silently driving through the box.
+      if (r === player && !(r.fullHint > 0)) { r.fullHint = 1.2; announce(`Use your ${r.item.name} first (${mobile ? "tap Item" : "Space"})`, 1.1); sound('bump'); }
+      continue;
+    }
     const rank=standings().indexOf(r);
     const zoom={id:'zoom',name:'Zoomies',symbol:'⚡'};
     const pool=rank===0 ? ITEMS.slice(1,3) : rank>=3 ? [...ITEMS, ITEMS[3],zoom,zoom,...(rank===5?[zoom,zoom]:[])] : ITEMS;
@@ -2598,6 +2607,7 @@ function simulate(inputs,dt) {
   if (mode !== 'race') return;
   elapsed += dt;
   for (const box of boxes) box.cooldown = Math.max(0, box.cooldown - dt);
+  if (player?.fullHint > 0) player.fullHint -= dt;
   for (const r of grid) {
     if (!r.finished) drive(r, inputs[r.slot], dt);
     else {
