@@ -359,6 +359,13 @@ const track = tracks[trackId], beach = trackId==='beach', snow = trackId==='snow
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
 renderer.setSize(innerWidth, innerHeight);
+// v7.5: racing renders at <=1.25x for frame rate; slow scenes (replay, results, menu) get the full screen
+// resolution so close-ups stay sharp on Retina displays.
+function syncPixelRatio(){
+  const racing = mode === 'grid' || mode === 'race';
+  const want = Math.min(devicePixelRatio, racing ? 1.25 : 2);
+  if (renderer.getPixelRatio() !== want) { renderer.setPixelRatio(want); renderer.setSize(innerWidth, innerHeight); }
+}
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.domElement.className = 'world';
@@ -2630,6 +2637,7 @@ function draw(dt) {
   if (mode === 'menu') updateLineup(dt);
   if (mode === 'grid' || mode === 'race') grid.forEach(r => updatePose(r, dt));
   if (mode === 'race' && !CLASSIC_ANIM) animRanks();
+  syncPixelRatio();
   if(mode==='replay') paintReplay(dt);
   if(ghostAnim && ghostKart?.visible) { ghostAnim.setLean(ghostLean); ghostAnim.update(dt); }
   animateMoves(dt);
