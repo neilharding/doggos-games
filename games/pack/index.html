@@ -76,6 +76,8 @@
   .lab .hb { width: 54px; height: 6px; margin: 2px auto 0; border: 1.5px solid #2a1d16; border-radius: 4px; background: #fff8; overflow: hidden; }
   .lab .hb i { display: block; height: 100%; background: #ef5b4c; }
   .lab.pal .hb i { background: #4caf50; }
+  .lab .palBadge { display: block; width: max-content; margin: 0 auto 2px; padding: 1px 6px; border-radius: 9px;
+    background: #143b2f; color: #9affcb; border: 1px solid #73efae; font-size: 10px; text-shadow: none; }
   .lab .tag { font-size: 11px; color: #ffe36b; }
   .lab.speech { color: var(--ink); text-shadow: none; background: #fff; border: 2px solid var(--ink); border-radius: 12px; padding: 4px 9px; font-size: 13px; max-width: 240px; white-space: normal; }
   .dmg { position: absolute; transform: translate(-50%, -50%); font-weight: 900; font-size: 18px; color: #fff; pointer-events: none;
@@ -134,6 +136,25 @@
   #help li { break-inside: avoid; }
   .hint { font-size: 12px; color: #7a5a3a; }
   #crosshair { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ink); }
+
+  .natural-look { --ink:#28342a; --paper:#f5f1e6; --paper2:#ebe5d6; --acc:#965a39; --hp:#ba7162; --xp:#779eb2; --good:#648253; --ball:#e5d196; }
+  .natural-look body { font-family: system-ui, sans-serif; }
+  .natural-look .panel, .natural-look .dogcard { border: 1px solid #565b43a6; border-radius: 11px; box-shadow: 0 5px 18px #242b2633; }
+  .natural-look .slot, .natural-look .card, .natural-look .it, .natural-look .recipe { border: 1px solid #aca58f; border-radius: 7px; background: #fcfaf4; }
+  .natural-look .slot.sel { background: #eaddba; box-shadow: 0 0 0 1px #965a39; }
+  .natural-look kbd { border: 1px solid #aca58f; border-radius: 4px; background: #fcfaf4; }
+  .natural-look .act { border: 1px solid #67412d; border-radius: 7px; box-shadow: 0 2px 5px #242b2633; }
+  .natural-look .who .lv { border: 1px solid #67412d; }
+  .natural-look #me .bar { border-color: #a49a83; }
+  .natural-look #loading { background: #e1e8df; }
+  .natural-look #title { background: linear-gradient(#263b444a, transparent 32%, transparent 62%, #18291f9c); }
+  .natural-look #title h1 { color: #fffbef; font: 700 clamp(52px, 7vw, 84px)/1 Georgia, serif; letter-spacing: -.045em; text-shadow: 0 2px 12px #223438b3; }
+  .natural-look #title h1 .amp { font-weight: 400; font-style: italic; }
+  .natural-look #title .tag { padding: 4px 12px; border: 1px solid #eee5cf8c; background: #304446c9; color: #fffbef; font-size: 14px; font-weight: 600; }
+  .natural-look .dogcard h2 { font: 700 26px/1.1 Georgia, serif; }
+  .natural-look .dogcard:hover, .natural-look .dogcard:focus-visible { background: #fff8e5; outline: 2px solid #e5d196; }
+  .natural-look .stat { grid-template-columns: 65px 1fr; }
+  .natural-look .stat i { height: 5px; background: #7a8a62; }
 </style>
 </head>
 <body>
@@ -226,7 +247,10 @@ import { DogAnimator } from '../shared/dogAnimator.js?v=4';
 // Sections: utils · renderer · materials · terrain · scatter · gatherables · dogs · animals ·
 // combat/hazards · balls & capture · pals · structures · crafting · quests · HUD · save · loop
 // =====================================================================================
-const VERIFY = new URLSearchParams(location.search).has('verify');
+const params = new URLSearchParams(location.search);
+const VERIFY = params.has('verify');
+const CLASSIC_LOOK = params.get('look') === 'classic';
+if (!CLASSIC_LOOK) document.documentElement.classList.add('natural-look');
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -242,24 +266,29 @@ const TAU = Math.PI * 2;
 
 // ------------------------------------------------------------------ renderer + scene
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, CLASSIC_LOOK ? 1.75 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+if (!CLASSIC_LOOK) {
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.16;
+}
 document.body.prepend(renderer.domElement);
-const effect = new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.16, 0.11, 0.09] });
+const effect = CLASSIC_LOOK ? new OutlineEffect(renderer, { defaultThickness: 0.0035, defaultColor: [0.16, 0.11, 0.09] }) : null;
 const scene = new THREE.Scene();
 const SKY_DAY = new THREE.Color(0xbfe3f5), SKY_DUSK = new THREE.Color(0xf4b183), SKY_NIGHT = new THREE.Color(0x263463);
 scene.background = SKY_DAY.clone();
-scene.fog = new THREE.Fog(0xbfe3f5, 55, 165);
+scene.fog = new THREE.Fog(0xbfe3f5, CLASSIC_LOOK ? 55 : 22, CLASSIC_LOOK ? 165 : 118);
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 420);
 const hemi = new THREE.HemisphereLight(0xeaf6ff, 0x7a9a5a, 1.2);
 const sun = new THREE.DirectionalLight(0xfff3dd, 2.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 90 });
-sun.shadow.bias = -0.0006;
-sun.shadow.normalBias = 0.02;
+sun.shadow.bias = CLASSIC_LOOK ? -0.0006 : -0.00024;
+sun.shadow.normalBias = CLASSIC_LOOK ? 0.02 : 0.035;
 scene.add(hemi, sun, sun.target);
 const fireLight = new THREE.PointLight(0xffa040, 0, 16, 1.4);
 scene.add(fireLight);
@@ -269,12 +298,97 @@ const ramp = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 17
 ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
 ramp.needsUpdate = true;
 const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
+// Natural look: a softer, interpolated ramp keeps the dogs' painted style but with gentle form shading.
+const softRamp = new THREE.DataTexture(new Uint8Array([96, 96, 96, 255, 150, 150, 150, 255, 214, 214, 214, 255, 255, 255, 255, 255]), 4, 1);
+softRamp.minFilter = softRamp.magFilter = THREE.LinearFilter;
+softRamp.needsUpdate = true;
 const noLine = m => { m.userData.outlineParameters = { visible: false }; return m; };
-const VC = toon(0xffffff, { vertexColors: true });                 // vertex-coloured, outlined
+const matte = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
+const VC = CLASSIC_LOOK ? toon(0xffffff, { vertexColors: true }) : matte(0xffffff, { vertexColors: true });
 const VC_NL = noLine(toon(0xffffff, { vertexColors: true }));     // vertex-coloured, no outline (grass, flowers)
 const INK = 0x2a1d16;
 const HULL = noLine(new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }));
 const basic = (color, extra = {}) => noLine(new THREE.MeshBasicMaterial({ color, ...extra }));
+
+// Stable, independent noise keeps the scenery and gameplay random streams intact.
+function lookHash(x, z) {
+  const n = Math.imul(x, 374761393) + Math.imul(z, 668265263);
+  const mixed = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((mixed ^ (mixed >>> 16)) >>> 0) / 4294967295;
+}
+function lookNoise(x, z, period = 0) {
+  const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz;
+  const hash = period ? (a, b) => lookHash(a % period, b % period) : lookHash;
+  const u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
+  return lerp(lerp(hash(ix, iz), hash(ix + 1, iz), u), lerp(hash(ix, iz + 1), hash(ix + 1, iz + 1), u), v);
+}
+function makeLandscapeTexture() {
+  const size = 128, data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = x / size, v = y / size, i = (y * size + x) * 4;
+    const fleck = lookNoise(u * 37, v * 37, 37), fibre = lookNoise(u * 19, v * 57, 19);
+    const grain = lookHash(x + 129, y + 713);
+    const value = 165 + 68 * fleck + 13 * fibre + 9 * grain;
+    data[i] = data[i + 1] = data[i + 2] = value;
+    data[i + 3] = 255 * lookNoise(u * 7, v * 7, 7);
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(39, 39);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  texture.generateMipmaps = texture.needsUpdate = true;
+  return texture;
+}
+const landscapeTexture = CLASSIC_LOOK ? null : makeLandscapeTexture();
+const skyDay = [new THREE.Color(0xcbded6), new THREE.Color(0x578eb4)];
+const skyTwilight = [new THREE.Color(0xd2a08f), new THREE.Color(0x556d91)];
+const skyNight = [new THREE.Color(0x53617a), new THREE.Color(0x23304c)];
+const skyUniforms = {
+  horizon: { value: skyDay[0].clone() }, zenith: { value: skyDay[1].clone() },
+  lightDirection: { value: new THREE.Vector3() }, warmGlow: { value: 0 }, lightLevel: { value: 1 },
+  cloudMap: { value: landscapeTexture },
+};
+function makeLandscapeSky() {
+  const material = new THREE.ShaderMaterial({
+    uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, toneMapped: false,
+    vertexShader: /* glsl */`
+      varying vec3 skyDirection;
+      void main() {
+        skyDirection = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position.z = gl_Position.w;
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 skyDirection;
+      uniform vec3 horizon, zenith, lightDirection;
+      uniform float warmGlow, lightLevel;
+      uniform sampler2D cloudMap;
+      void main() {
+        vec3 d = normalize(skyDirection);
+        float height = max(d.y, 0.0);
+        float facing = max(dot(d, lightDirection), 0.0);
+        vec3 sky = mix(horizon, zenith, smoothstep(0.0, 0.70, sqrt(height) * 0.77));
+        float cloudHeight = smoothstep(0.015, 0.15, height) * (1.0 - smoothstep(0.55, 0.95, height));
+        vec2 wind = d.xz / (height + 0.28) * vec2(0.36, 0.78);
+        float clouds = texture2D(cloudMap, wind + 0.18).a * 0.74 + texture2D(cloudMap, wind * 2.17 + 0.58).a * 0.26;
+        vec3 cloudColor = mix(vec3(0.85, 0.90, 0.88), vec3(0.86, 0.50, 0.33), warmGlow * 0.68);
+        sky = mix(sky, cloudColor, smoothstep(0.50, 0.86, clouds) * cloudHeight * lightLevel * 0.42);
+        sky += vec3(0.62, 0.26, 0.08) * pow(facing, 12.0) * warmGlow * 0.66;
+        sky += vec3(0.48, 0.31, 0.13) * pow(facing, 65.0) * lightLevel;
+        sky += vec3(0.72, 0.56, 0.32) * smoothstep(0.99958, 0.99985, facing) * lightLevel;
+        gl_FragColor = vec4(sky, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(180, 24, 12), material);
+  mesh.renderOrder = 1000;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  return mesh;
+}
+const landscapeSky = CLASSIC_LOOK ? null : makeLandscapeSky();
 
 const GEO = {
   sph: new THREE.SphereGeometry(1, 14, 10), sphLo: new THREE.SphereGeometry(1, 9, 7),
@@ -318,6 +432,7 @@ function kind(specs, hullK = 1.07) {
 // ------------------------------------------------------------------ world layout + terrain
 const HALF = 128, WATER_Y = -0.9, CELL = 8;
 const BASE = { x: 0, z: 10 };
+const WATERING_HOLE = { x: -115, z: 58, r: 7 };
 const ARENAS = {
   bear: { x: 96, z: -30, r: 15, name: 'Grumpy Ridge' },
   lion: { x: -86, z: -34, r: 16, name: 'Pride Rock' },
@@ -343,8 +458,18 @@ function heightAt(x, z) {
     const d = Math.hypot(x - f.x, z - f.z);
     if (d < f.r + 8) h = lerp(h, f.h, smooth(f.r + 8, f.r, d));
   }
+  // Fill the accidental puddle cut by the base clearing on the savanna path.
+  const fill = Math.hypot(x + 31, (z - 10) * 0.6);
+  if (fill < 9 && h < WATER_Y + 0.45) h = lerp(h, WATER_Y + 0.45, smooth(9, 5, fill));
+  const pond = WATERING_HOLE, d = Math.hypot(x - pond.x, z - pond.z);
+  if (d < pond.r + 2.5) {
+    const bank = Math.min(h, lerp(WATER_Y, h, smooth(pond.r, pond.r + 2.5, d)));
+    return bank - 0.85 * smooth(pond.r, 0, d);
+  }
   return h;
 }
+let terrainSurfaceAt = heightAt;
+const isWet = (x, z, clearance = 0) => terrainSurfaceAt(x, z) < WATER_Y + clearance;
 function regionAt(x, z) {
   if (x > 52) return 'mountains';
   if (x < -52) return 'savanna';
@@ -381,6 +506,37 @@ function groundColor(x, z, y, out = _c) {
   }
   return out;
 }
+
+const SOIL = Object.fromEntries(Object.entries({
+  meadow: 0x6a8a45, lush: 0x557a3d, dry: 0x969159, forest: 0x4f6547, forestFloor: 0x746b4c,
+  foothill: 0x798462, rock: 0x817e73, snow: 0xd9e1db, savanna: 0xac905b, dryGrass: 0xc3aa70,
+  sand: 0xb5a080, trail: 0xa98b65, clearing: 0xa3916e,
+}).map(([name, color]) => [name, new THREE.Color(color)]));
+function landscapeGroundColor(x, z, y, out) {
+  const broad = lookNoise(x * 0.056 + 40, z * 0.067 + 24);
+  const local = lookNoise(x * 0.21 - 12, z * 0.23 + 9);
+  const mottled = broad * 0.72 + local * 0.28;
+  const dry = smooth(0.6, 0.86, mottled) * 0.8;
+  const mt = smooth(44, 61, x), sv = smooth(-44, -63, x);
+  const fo = smooth(-33, -53, z) * (1 - mt) * (1 - sv);
+  out.copy(SOIL.meadow).lerp(SOIL.lush, smooth(0.52, 0.22, mottled)).lerp(SOIL.dry, dry);
+  out.lerp(_c2.copy(SOIL.forest).lerp(SOIL.forestFloor, dry * 0.8), fo);
+  out.lerp(_c2.copy(SOIL.savanna).lerp(SOIL.dryGrass, smooth(0.28, 0.7, mottled)), sv);
+  if (mt > 0) {
+    const slope = Math.hypot(heightAt(x + 1, z) - y, heightAt(x, z + 1) - y);
+    const rock = Math.max(smooth(0.22, 0.65, slope), smooth(5, 9, y) * 0.62);
+    _c2.copy(SOIL.foothill).lerp(SOIL.rock, rock).lerp(SOIL.snow, smooth(11.3, 14, y) * (1 - rock * 0.28));
+    out.lerp(_c2, mt);
+  }
+  out.lerp(SOIL.sand, smooth(-0.32, -0.94, y) * (0.65 + broad * 0.35));
+  const path = pathDist(x, z) + (local - 0.5) * 1.3;
+  out.lerp(SOIL.trail, smooth(2.45, 0.3, path) * (0.64 + broad * 0.3));
+  for (const a of Object.values(ARENAS)) {
+    const d = Math.hypot(x - a.x, z - a.z) + (local - 0.5) * 1.5;
+    out.lerp(SOIL.clearing, smooth(a.r + 1, a.r - 2, d) * 0.42);
+  }
+  return out.multiplyScalar(0.86 + local * 0.25);
+}
 {
   const SEG = 128, tg = new THREE.PlaneGeometry(HALF * 2 + 8, HALF * 2 + 8, SEG, SEG);
   tg.rotateX(-Math.PI / 2);
@@ -388,21 +544,34 @@ function groundColor(x, z, y, out = _c) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = heightAt(x, z);
     pos.setY(i, y);
-    groundColor(x, z, y);
+    if (CLASSIC_LOOK) groundColor(x, z, y);
+    else landscapeGroundColor(x, z, y, _c);
     col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b;
   }
+  // Sample the rendered triangles so the visible edge and water collision agree.
+  const edge = HALF + 4, gridScale = SEG / (edge * 2), row = SEG + 1;
+  terrainSurfaceAt = (x, z) => {
+    const gx = (x + edge) * gridScale, gz = (z + edge) * gridScale;
+    if (gx < 0 || gz < 0 || gx >= SEG || gz >= SEG) return heightAt(x, z);
+    const ix = Math.floor(gx), iz = Math.floor(gz), u = gx - ix, v = gz - iz, i = iz * row + ix;
+    const east = pos.getY(i + 1), south = pos.getY(i + row);
+    return u + v <= 1 ? pos.getY(i) * (1 - u - v) + east * u + south * v
+      : pos.getY(i + row + 1) * (u + v - 1) + east * (1 - v) + south * (1 - u);
+  };
   tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
   tg.computeVertexNormals();
-  const terrain = new THREE.Mesh(tg, noLine(toon(0xffffff, { vertexColors: true })));
+  const terrainMat = CLASSIC_LOOK ? noLine(toon(0xffffff, { vertexColors: true })) : matte(0xffffff, { vertexColors: true, map: landscapeTexture });
+  const terrain = new THREE.Mesh(tg, terrainMat);
   terrain.receiveShadow = true;
   scene.add(terrain);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(400, 120), noLine(toon(0x5fc4ea, { transparent: true, opacity: 0.88 })));
-  water.rotation.x = -Math.PI / 2; water.position.set(0, WATER_Y, 128);
-  scene.add(water);
-  // watering hole by the elephant arena (decorative; blocked)
-  const pond = new THREE.Mesh(new THREE.CircleGeometry(7, 32), noLine(toon(0x62c6ec)));
-  pond.rotation.x = -Math.PI / 2; pond.position.set(-115, heightAt(-115, 58) + 0.06, 58);
-  scene.add(pond);
+  const waterMat = noLine(toon(0x5fc4ea, { transparent: true, opacity: 0.88 }));
+  // The terrain occludes this shared waterline wherever the land rises above it.
+  const coastStart = 68;
+  const inland = new THREE.Mesh(new THREE.PlaneGeometry(edge * 2, coastStart + edge), waterMat);
+  inland.rotation.x = -Math.PI / 2; inland.position.set(0, WATER_Y, (coastStart - edge) / 2);
+  const coast = new THREE.Mesh(new THREE.PlaneGeometry(400, 120), waterMat);
+  coast.rotation.x = -Math.PI / 2; coast.position.set(0, WATER_Y, 128);
+  scene.add(inland, coast);
 }
 
 // ------------------------------------------------------------------ obstacle grid
@@ -423,9 +592,9 @@ function blockedAt(x, z, r) {
   for (const o of obstaclesNear(x, z)) if (Math.hypot(x - o.x, z - o.z) < o.r + r) return true;
   return false;
 }
-addObstacle(-115, 58, 7, 'pond');
 // keep an entity out of obstacles, water and off the map edge
-function collide(e, r, ox, oz) {
+const WADE_DEPTH = 0.24;   // the player can paddle this far below the waterline
+function collide(e, r, ox, oz, wade = 0) {
   for (let pass = 0; pass < 2; pass++) {
     for (const o of obstaclesNear(e.x, e.z)) {
       const dx = e.x - o.x, dz = e.z - o.z, d = Math.hypot(dx, dz), min = o.r + r;
@@ -434,7 +603,12 @@ function collide(e, r, ox, oz) {
   }
   e.x = clamp(e.x, -HALF + 4, HALF - 4);
   e.z = clamp(e.z, -HALF + 4, 76);
-  if (heightAt(e.x, e.z) < WATER_Y + 0.25 && ox !== undefined) { e.x = ox; e.z = oz; }
+  if (ox !== undefined && isWet(e.x, e.z, -wade)) {
+    // Let movement slide along the bank when one axis is still on land.
+    if (!isWet(e.x, oz, -wade) && !blockedAt(e.x, oz, r)) e.z = oz;
+    else if (!isWet(ox, e.z, -wade) && !blockedAt(ox, e.z, r)) e.x = ox;
+    else { e.x = ox; e.z = oz; }
+  }
 }
 
 // ------------------------------------------------------------------ instanced, chunked scenery
@@ -449,7 +623,155 @@ function chunkOf(x, z) {
   }
   return chunks.get(k);
 }
-const KINDS = {
+const windTime = { value: 0 };
+function withWind(material, startHeight, strength) {
+  material.onBeforeCompile = shader => {
+    shader.uniforms.windTime = windTime;
+    shader.vertexShader = `uniform float windTime;\n${shader.vertexShader}`.replace('#include <begin_vertex>', /* glsl */`
+      #include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec2 plantedAt = instanceMatrix[3].xz;
+        float wave = sin(windTime * 1.6 + dot(plantedAt, vec2(0.17, 0.12)));
+        float flex = max(0.0, position.y - ${startHeight.toFixed(2)}) * ${strength.toFixed(2)};
+        transformed.xz += flex * vec2(wave, 0.43 * wave);
+      #endif
+    `);
+  };
+  material.customProgramCacheKey = () => `wind:${startHeight}:${strength}`;
+  return material;
+}
+const leavesMat = CLASSIC_LOOK ? null : withWind(matte(0xffffff, { vertexColors: true }), 0.3, 0.035);
+const coverMat = CLASSIC_LOOK ? null : withWind(matte(0xffffff, { vertexColors: true, side: THREE.DoubleSide }), 0.0, 0.27);
+
+function pineBough() {
+  const vertices = [], indices = [], sides = 8;
+  const rings = [[0.08, 0.08], [1, 0.07], [0.66, 0.33], [0.01, 1]];
+  rings.forEach(([radius, height], ring) => {
+    for (let i = 0; i < sides; i++) {
+      const angle = i / sides * TAU;
+      const skirt = ring === 1 || ring === 2;
+      const swell = skirt ? (i % 2 === 0 ? 1 : 0.82) * (0.93 + 0.14 * lookHash(i, 3)) : 1;
+      const droop = ring === 1 ? (i % 2 === 0 ? -0.12 : 0.065) : 0;
+      vertices.push(Math.cos(angle) * radius * swell, height + droop, Math.sin(angle) * radius * swell);
+      if (ring === 0) continue;
+      const lower = (ring - 1) * sides, a = lower + i, b = lower + (i + 1) % sides;
+      indices.push(a, a + sides, b, b, a + sides, b + sides);
+    }
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  // Foliage trick: tilt normals skyward so bough undersides catch the sky fill instead of going black.
+  const normals = geometry.attributes.normal;
+  for (let i = 0; i < normals.count; i++) {
+    _p4.set(normals.getX(i), normals.getY(i) + 0.9, normals.getZ(i)).normalize();
+    normals.setXYZ(i, _p4.x, _p4.y, _p4.z);
+  }
+  return geometry;
+}
+function naturalScenery() {
+  const bark = 0x564536, lightBark = 0x66503c, trunk = taper(0.43, 1, 7);
+  const twig = taper(0.33, 1, 6), pine = pineBough();
+  const clump = GEO.ico.clone(), points = clump.attributes.position;
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
+    const rough = 0.91 + 0.22 * lookHash(Math.round(x * 19 + y * 31), Math.round(z * 23 - y * 19));
+    points.setXYZ(i, x * rough, y * rough, z * rough);
+  }
+  const leaf = (color, x, y, z, sx, sy, sz, angle = 0) => [clump, color, [x, y, z], [sx, sy, sz], [0, angle, 0.17]];
+  const scenery = (parts, sway = false) => {
+    const geometry = merge(parts.map(([geo, color, p, s, r]) => part(geo, color, p, s, r)));
+    const vertices = geometry.attributes.position, colors = geometry.attributes.color;
+    for (let i = 0; i < vertices.count; i++) {
+      const y = vertices.getY(i), mottled = lookNoise(vertices.getX(i) * 3.8 + y, vertices.getZ(i) * 3.8 - y * 2);
+      const shade = (sway ? 0.87 + 0.16 * smooth(0.3, 2.8, y) : 0.95) + (mottled - 0.5) * 0.24;
+      colors.setXYZ(i, colors.getX(i) * shade, colors.getY(i) * shade, colors.getZ(i) * shade);
+    }
+    return { geo: geometry, material: sway ? leavesMat : VC };
+  };
+  const fir = (greens, snow = false) => scenery([
+    [trunk, bark, [0, 1.2, 0], [0.2, 2.4, 0.2], [0.04, 0, -0.055]],
+    [pine, greens[0], [0, 1.08, 0], [1.35, 1.45, 1.2], [0, 0.1, -0.055]],
+    [pine, greens[1], [0.06, 1.6, 0.02], [1.11, 1.38, 1.05], [0, 0.48, 0.04]],
+    [pine, greens[2], [0.02, 2.12, 0.04], [0.89, 1.35, 0.86], [0, 0.93, -0.06]],
+    [pine, greens[3], [0.06, 2.6, 0.04], [0.66, 1.28, 0.64], [0, 1.36, -0.05]],
+    [pine, greens[4], [0.12, 3.12, 0.06], [0.42, 1.03, 0.46], [0, 1.76, -0.09]],
+    ...(snow ? [[pine, 0xd3ddd2, [0.14, 3.27, 0.07], [0.34, 0.88, 0.37], [0, 1.76, -0.09]]] : []),
+  ], true);
+  return {
+    oak: scenery([
+      [trunk, bark, [0.04, 0.94, 0], [0.3, 1.88, 0.29], [-0.05, 0, -0.1]],
+      [twig, lightBark, [-0.3, 1.53, -0.03], [0.14, 1.13, 0.14], [0.05, 0, 0.72]],
+      [twig, bark, [0.35, 1.68, 0.11], [0.13, 1.15, 0.13], [0.18, 0, -0.54]],
+      leaf(0x526744, -0.63, 2.15, -0.18, 0.84, 0.65, 0.77),
+      leaf(0x63794a, 0.66, 2.26, 0.10, 0.78, 0.70, 0.75, 0.6),
+      leaf(0x6c7e4c, 0.03, 2.76, -0.28, 1.02, 0.85, 0.84, 1.4),
+      leaf(0x75844f, -0.37, 2.94, 0.33, 0.74, 0.62, 0.69),
+      leaf(0x586d43, 0.09, 2.13, 0.58, 0.69, 0.57, 0.72, 1.2),
+    ], true),
+    appletree: scenery([
+      [trunk, bark, [0, 0.81, 0], [0.25, 1.62, 0.25], [0.04, 0, 0.11]],
+      [twig, lightBark, [0.29, 1.34, 0.01], [0.13, 0.93, 0.13], [0.01, 0, -0.62]],
+      leaf(0x647a48, -0.44, 2.04, 0.06, 0.80, 0.62, 0.69),
+      leaf(0x738653, 0.28, 2.37, -0.2, 0.8, 0.74, 0.82, 0.5),
+      leaf(0x586e43, 0.57, 1.88, 0.25, 0.67, 0.53, 0.63),
+      [GEO.sphLo, 0xa84a37, [0.71, 1.70, 0.65], 0.12],
+      [GEO.sphLo, 0xb2533a, [-0.79, 1.91, 0.59], 0.11],
+      [GEO.sphLo, 0xb8523a, [0.22, 1.88, -0.78], 0.13],
+    ], true),
+    pine: fir([0x365342, 0x416047, 0x48654a, 0x54714f, 0x627954]),
+    snowpine: fir([0x3c5650, 0x486354, 0x617b67, 0x879988, 0xb5c5b6], true),
+    acacia: scenery([
+      [trunk, lightBark, [0.17, 0.97, 0], [0.21, 1.98, 0.20], [0.03, 0, -0.20]],
+      [twig, bark, [-0.27, 1.58, 0.06], [0.15, 1.3, 0.13], [0.03, 0, 0.93]],
+      [twig, lightBark, [0.77, 1.86, -0.17], [0.13, 1.10, 0.12], [-0.20, 0, -0.82]],
+      leaf(0x788052, -0.75, 2.21, 0.18, 1.1, 0.30, 0.82, 0.6),
+      leaf(0x868d55, 0.05, 2.53, 0.03, 1.35, 0.34, 0.93),
+      leaf(0x737e4e, 1.05, 2.43, -0.22, 1.14, 0.30, 0.87, 0.4),
+      leaf(0x89905b, 0.59, 2.64, 0.41, 0.89, 0.28, 0.8, 1.2),
+    ], true),
+    bush: scenery([
+      leaf(0x536747, -0.31, 0.31, 0.05, 0.52, 0.39, 0.48),
+      leaf(0x607551, 0.09, 0.49, -0.2, 0.62, 0.48, 0.50, 0.5),
+      leaf(0x6f7950, 0.43, 0.28, 0.2, 0.46, 0.33, 0.47, 0.75),
+    ], true),
+    rock: scenery([[GEO.dod, 0x858576, [0, 0.28, 0], [0.86, 0.54, 0.68], [0.12, 0.5, 0.16]],
+      [GEO.ico0, 0x747669, [0.54, 0.11, 0.28], [0.42, 0.30, 0.46], [0.03, 0.8, 0.30]]]),
+    boulder: scenery([[GEO.dod, 0x888379, [0, 0.51, 0], [1.29, 1.06, 1.05], [0.29, 0.58, -0.19]],
+      [GEO.dod, 0xa09b89, [0.73, 0.19, 0.35], [0.7, 0.52, 0.64], [-0.33, 0.65, 0.24]]]),
+    stump: scenery([[taper(0.83), bark, [0, 0.20, 0], [0.4, 0.43, 0.37]],
+      [GEO.cyl, 0xa98a61, [0, 0.42, 0], [0.32, 0.02, 0.29]], [GEO.cyl, 0x886e4d, [0.02, 0.433, 0], [0.17, 0.008, 0.15]]]),
+    standing: scenery([[GEO.dod, 0x8c8577, [0, 1.03, 0], [0.66, 1.28, 0.55], [0.04, 0.3, 0.08]]]),
+    mound: scenery([[GEO.ico, 0xa17d52, [0, 0.72, 0], [0.92, 1.05, 0.81], [0.15, 0.9, -0.10]],
+      [GEO.ico0, 0x8c6b49, [0.66, 0.36, 0.28], [0.65, 0.72, 0.57], [0.12, 0.75, -0.3]]]),
+  };
+}
+
+function grassTuft(height, spread, blades) {
+  const vertices = [], colors = [], indices = [];
+  for (let i = 0; i < blades; i++) {
+    const angle = i * 2.4, dx = Math.cos(angle), dz = Math.sin(angle);
+    const h = height * (0.49 + 0.6 * lookHash(i + 7, 19)), bend = spread * (0.55 + 0.9 * lookHash(i + 6, 7));
+    const width = 0.022 + 0.009 * lookHash(i + 2, 11), offset = spread * (i % 3) * 0.24;
+    const start = vertices.length / 3;
+    for (let j = 0; j < 5; j++) {
+      const t = [0, 0, 0.54, 0.54, 1][j], w = (j % 2 === 0 ? -1 : 1) * width * (1 - t);
+      const reach = offset + bend * t * t;
+      vertices.push(dx * reach - dz * w, h * t, dz * reach + dx * w);
+      const shade = (0.48 + 0.55 * t) * (0.88 + 0.22 * lookHash(i + 13, 23));
+      colors.push(shade, shade, shade * (0.82 + 0.13 * t));
+    }
+    indices.push(start, start + 1, start + 2, start + 1, start + 3, start + 2, start + 2, start + 3, start + 4);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const KINDS = CLASSIC_LOOK ? {
   oak: kind([[taper(0.7), 0x8a5a3c, [0, 0.8, 0], [0.24, 1.6, 0.24], 0, 1.25], [GEO.ico, 0x5fae55, [0, 2.4, 0], 1.3], [GEO.ico, 0x6dbb5e, [0.6, 2.95, 0.2], 0.9], [GEO.ico, 0x57a34f, [-0.65, 2.65, -0.3], 0.85]]),
   appletree: kind([[taper(0.7), 0x8a5a3c, [0, 0.7, 0], [0.22, 1.4, 0.22], 0, 1.25], [GEO.ico, 0x69b85a, [0, 2.1, 0], 1.15], [GEO.sphLo, 0xe2483d, [0.75, 2.0, 0.6], 0.13], [GEO.sphLo, 0xe2483d, [-0.5, 2.5, 0.8], 0.13], [GEO.sphLo, 0xe2483d, [0.2, 1.7, -0.95], 0.13]]),
   pine: kind([[taper(0.7), 0x7a4e33, [0, 0.6, 0], [0.2, 1.2, 0.2], 0, 1.3], [GEO.cone, 0x2f7d4a, [0, 1.9, 0], [1.35, 1.9, 1.35]], [GEO.cone, 0x388a50, [0, 2.8, 0], [1.05, 1.6, 1.05]], [GEO.cone, 0x41955a, [0, 3.65, 0], [0.72, 1.3, 0.72]]]),
@@ -461,12 +783,22 @@ const KINDS = {
   stump: kind([[taper(0.9), 0x8a5a3c, [0, 0.2, 0], [0.4, 0.4, 0.4], 0, 1.15], [GEO.cyl, 0xd9b27c, [0, 0.41, 0], [0.37, 0.02, 0.37]]]),
   standing: kind([[GEO.box, 0x9e978c, [0, 1.1, 0], [0.9, 2.2, 0.6], [0, 0, 0.05]]], 1.06),
   mound: kind([[GEO.cone, 0xc58e52, [0, 1.0, 0], [0.9, 2.0, 0.9]], [GEO.cone, 0xb98048, [0.6, 0.6, 0.3], [0.5, 1.2, 0.5]]], 1.08),
-};
+} : naturalScenery();
 const NOHULL = {
   grass: merge([0, 1, 2].map(i => part(GEO.cone, 0xffffff, [Math.cos(i * 2.1) * 0.06, 0.17, Math.sin(i * 2.1) * 0.06], [0.05, 0.36, 0.05], [Math.cos(i * 2.1) * 0.3, 0, Math.sin(i * 2.1) * 0.3]))),
   tallgrass: merge([0, 1, 2, 3].map(i => part(GEO.cone, 0xffffff, [Math.cos(i * 1.6) * 0.1, 0.42, Math.sin(i * 1.6) * 0.1], [0.06, 0.85, 0.06], [Math.cos(i * 1.6) * 0.25, 0, Math.sin(i * 1.6) * 0.25]))),
   flower: merge([part(GEO.cyl, 0x4f9a46, [0, 0.1, 0], [0.012, 0.2, 0.012]), part(GEO.sphLo, 0xffffff, [0, 0.22, 0], [0.07, 0.04, 0.07]), part(GEO.sphLo, 0xffd84d, [0, 0.245, 0], 0.03)]),
 };
+if (!CLASSIC_LOOK) {
+  NOHULL.grass = grassTuft(0.39, 0.21, 7);
+  NOHULL.tallgrass = grassTuft(0.73, 0.24, 8);
+  // Small wildflower sprigs instead of one big lollipop disc.
+  NOHULL.flower = merge([[0, 0.23, 0], [0.07, 0.18, 0.04], [-0.05, 0.15, -0.06]].flatMap(([x, y, z], i) => [
+    part(GEO.cyl, 0x4c5e38, [x * 0.5, y / 2, z * 0.5], [0.008, y, 0.008], [z * 1.6, 0, -x * 1.6]),
+    part(GEO.sphLo, 0xffffff, [x, y, z], [0.036 - i * 0.004, 0.022, 0.036 - i * 0.004]),
+  ]));
+}
+const FLOWER_MUTE = new THREE.Color(0.8, 0.78, 0.7);
 function place(kindName, x, z, s = 1, ry = srand() * TAU, tint = 1, solid = 0) {
   const ch = chunkOf(x, z);
   (ch.lists[kindName] ||= []).push({ x, y: heightAt(x, z) - 0.05 * s, z, s, ry, tint });
@@ -478,12 +810,16 @@ function buildChunks() {
     for (const [name, list] of Object.entries(ch.lists)) {
       const k = KINDS[name], nh = NOHULL[name];
       const meshes = [];
-      if (k) { meshes.push(new THREE.InstancedMesh(k.geo, VC, list.length), new THREE.InstancedMesh(k.hull, HULL, list.length)); }
-      else meshes.push(new THREE.InstancedMesh(nh, VC_NL, list.length));
+      if (k) {
+        meshes.push(new THREE.InstancedMesh(k.geo, k.material || VC, list.length));
+        if (k.hull) meshes.push(new THREE.InstancedMesh(k.hull, HULL, list.length));
+      } else meshes.push(new THREE.InstancedMesh(nh, CLASSIC_LOOK ? VC_NL : coverMat, list.length));
       list.forEach((it, i) => {
         m.compose(_p4.set(it.x, it.y, it.z), q.setFromAxisAngle(up, it.ry), _s4.set(it.s, it.s, it.s));
         for (const mesh of meshes) mesh.setMatrixAt(i, m);
         if (typeof it.tint === 'number') c.setScalar(it.tint); else c.copy(it.tint);
+        if (!CLASSIC_LOOK && k) c.multiplyScalar(0.87 + 0.24 * lookHash(Math.round(it.x * 7), Math.round(it.z * 7)));
+        else if (!CLASSIC_LOOK && name === 'flower') c.lerp(FLOWER_MUTE, 0.3).multiplyScalar(0.88);
         meshes[0].setColorAt(i, c);
       });
       meshes.forEach((mesh, i) => {
@@ -498,17 +834,18 @@ function clearOf(x, z, base = 24, path = 3) {
   if (Math.hypot(x - BASE.x, z - BASE.z) < base) return false;
   if (pathDist(x, z) < path) return false;
   for (const a of Object.values(ARENAS)) if (Math.hypot(x - a.x, z - a.z) < a.r + 3) return false;
-  if (heightAt(x, z) < WATER_Y + 0.6) return false;
-  if (Math.hypot(x + 115, z - 58) < 9) return false;
+  if (isWet(x, z, 0.6)) return false;
   return true;
 }
 function scatterWorld() {
   const GRID = 3.2;
-  const grassTint = { backyard: [0x9ad86f, 0x7cc15c], forest: [0x5aa04e, 0x4b8f46], mountains: [0x9db67f, 0x8aa36e], savanna: [0xe5c86e, 0xcfa752] };
+  const grassTint = CLASSIC_LOOK
+    ? { backyard: [0x9ad86f, 0x7cc15c], forest: [0x5aa04e, 0x4b8f46], mountains: [0x9db67f, 0x8aa36e], savanna: [0xe5c86e, 0xcfa752] }
+    : { backyard: [0x879955, 0x637d46], forest: [0x849554, 0x58784b], mountains: [0x909b6d, 0x758463], savanna: [0xc5aa68, 0xa48b53] };
   for (let gx = -HALF + 2; gx < HALF - 2; gx += GRID) for (let gz = -HALF + 2; gz < 78; gz += GRID) {
     const x = gx + (srand() - 0.5) * GRID * 0.9, z = gz + (srand() - 0.5) * GRID * 0.9;
     const reg = regionAt(x, z), r = srand(), y = heightAt(x, z);
-    if (y < WATER_Y + 0.4) continue;
+    if (isWet(x, z, 0.4)) continue;
     // ground cover (no collision)
     if (srand() < (reg === 'savanna' ? 0.75 : reg === 'mountains' ? 0.35 : 0.6) && Math.hypot(x - BASE.x, z - BASE.z) > 6 && pathDist(x, z) > 1.4) {
       const t = grassTint[reg];
@@ -546,9 +883,21 @@ function scatterWorld() {
   // trees fencing in the backyard edge of the base clearing
   for (let i = 0; i < 26; i++) {
     const t = i / 26 * TAU, rr = 27 + srand() * 5, x = BASE.x + Math.cos(t) * rr, z = BASE.z + Math.sin(t) * rr;
-    if (pathDist(x, z) > 4 && heightAt(x, z) > WATER_Y + 0.6) place('oak', x, z, 1 + srand() * 0.5, undefined, 0.9 + srand() * 0.2, 0.35);
+    if (pathDist(x, z) > 4 && !isWet(x, z, 0.6)) place('oak', x, z, 1 + srand() * 0.5, undefined, 0.9 + srand() * 0.2, 0.35);
   }
+  if (!CLASSIC_LOOK) addMeadowCover();
   buildChunks();
+}
+function addMeadowCover() {
+  const tint = [new THREE.Color(0x89965a), new THREE.Color(0x6f844b), new THREE.Color(0xa79a67)];
+  for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) {
+    const x = BASE.x + i * 1.75 + (lookHash(i + 13, j + 37) - 0.5) * 1.45;
+    const z = BASE.z + j * 1.75 + (lookHash(j - 17, i + 23) - 0.5) * 1.45;
+    const patch = lookNoise(x * 0.165 + 12, z * 0.18 - 8);
+    const chance = lookHash(i - 9, j + 5);
+    if (chance > patch * 0.62 || Math.hypot(x - BASE.x, z - BASE.z) < 3.7 || pathDist(x, z) < 2.1) continue;
+    place('grass', x, z, 0.55 + 0.66 * patch, lookHash(i + 19, j + 3) * TAU, tint[Math.floor(chance * 9) % tint.length]);
+  }
 }
 scatterWorld();
 
@@ -604,6 +953,17 @@ const NODE_GEO = {
   dig: merge([part(GEO.sph, 0x9b6a3e, [0, 0, 0], [0.5, 0.18, 0.45]), part(GEO.sphLo, 0x86592f, [0.25, 0.08, 0.1], [0.12, 0.08, 0.12]), part(GEO.cyl, 0xf4ecd8, [-0.08, 0.17, 0.05], [0.035, 0.28, 0.035], [0.3, 0, 0.9]), part(GEO.sphLo, 0xf4ecd8, [-0.2, 0.24, 0.07], 0.05)]),
   treasure: merge([part(GEO.sph, 0x8c5c33, [0, 0, 0], [0.6, 0.2, 0.55]), part(GEO.box, 0xe2483d, [0, 0.2, 0], [0.55, 0.04, 0.1], [0, 0.785, 0]), part(GEO.box, 0xe2483d, [0, 0.2, 0], [0.55, 0.04, 0.1], [0, -0.785, 0]), part(GEO.oct, 0xffd23f, [0.3, 0.2, -0.15], 0.07)]),
 };
+// Natural look: pull resource pickups toward the muted landscape palette (still readable, no longer toy-bright).
+if (!CLASSIC_LOOK) {
+  const mute = { sticks: [0.25, 0.92], stones: [0.3, 0.9], fiber: [0.45, 0.86], berries: [0.42, 0.84], dig: [0.25, 0.9], treasure: [0.18, 0.95] };
+  for (const [type, [grey, shade]] of Object.entries(mute)) {
+    const col = NODE_GEO[type].attributes.color;
+    for (let i = 0; i < col.count; i++) {
+      const r = col.getX(i), g = col.getY(i), b = col.getZ(i), l = r * 0.2126 + g * 0.7152 + b * 0.0722;
+      col.setXYZ(i, lerp(r, l, grey) * shade, lerp(g, l, grey) * shade, lerp(b, l, grey) * shade);
+    }
+  }
+}
 const NODE_INFO = {
   sticks: { verb: 'Pick up sticks', time: 0.6, clip: 'Sniff' }, stones: { verb: 'Pick up stones', time: 0.7, clip: 'Sniff' },
   fiber: { verb: 'Pull grass fiber', time: 0.6, clip: 'Sniff' }, berries: { verb: 'Pick berries', time: 0.6, clip: 'Sniff' },
@@ -645,15 +1005,36 @@ scatterNodes();
 class Rig {
   constructor() { this.root = new THREE.Group(); this.root.name = 'root'; this.g = { root: this.root }; this.parts = {}; }
   grp(name, parent = 'root', x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.name = name; g.position.set(x, y, z); this.g[parent].add(g); this.g[name] = g; return g; }
-  add(name, geo, color, p, s, r) { (this.parts[name] ||= []).push(part(geo, color, p, s, r)); return this; }
+  add(name, geo, color, p, s, r) { (this.parts[name] ||= []).push(part(geo, CLASSIC_LOOK ? color : wildlifeTint(color), p, s, r)); return this; }
   done() {
     for (const [n, arr] of Object.entries(this.parts)) {
-      const m = new THREE.Mesh(merge(arr), VC);
+      const m = new THREE.Mesh(CLASSIC_LOOK ? merge(arr) : shadeCreaturePart(merge(arr)), CLASSIC_LOOK ? VC : CREATURE_MAT);
       m.castShadow = true;
       this.g[n].add(m);
     }
     return this;
   }
+}
+// Natural look: wildlife shares the dogs' soft-ramp shading, with a baked underside darkening for form.
+const CREATURE_MAT = CLASSIC_LOOK ? null : toon(0xffffff, { vertexColors: true, gradientMap: softRamp });
+function shadeCreaturePart(geometry) {
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox, pos = geometry.attributes.position, col = geometry.attributes.color;
+  for (let i = 0; i < pos.count; i++) {
+    const k = 0.74 + 0.26 * smooth(min.y, max.y, pos.getY(i));
+    col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k);
+  }
+  return geometry;
+}
+const wildlifeColors = new Map();
+function wildlifeTint(hex) {
+  if (!wildlifeColors.has(hex)) {
+    const color = new THREE.Color(hex);
+    const luminance = color.r * 0.213 + color.g * 0.715 + color.b * 0.072;
+    color.lerp(new THREE.Color().setScalar(luminance), 0.14);
+    wildlifeColors.set(hex, color);
+  }
+  return wildlifeColors.get(hex);
 }
 const EYE = 0x1b1410, WHITE = 0xffffff, PINK = 0xff9bb0;
 // Generic quadruped. Forward is +Z. Dimensions in metres.
@@ -884,7 +1265,7 @@ async function loadDog(name) {
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
     const src = o.material;
-    const m = src.name === 'Eye shine' ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : toon(src.color, { map: src.map || null });
+    const m = src.name === 'Eye shine' ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : toon(src.color, { map: src.map || null, ...(CLASSIC_LOOK ? {} : { gradientMap: softRamp }) });
     if (['Eye shine', 'Ink line', 'Eye', 'Nose', 'Haw'].includes(src.name) || src.name.startsWith('Eyelid')) m.userData.outlineParameters = { visible: false };
     m.name = src.name;
     o.material = m;
@@ -1014,6 +1395,7 @@ function sfx(n) {
     case 'craft': [523, 659, 784].forEach((f, i) => tone(f, 0.09, 'triangle', 0.05, null, i * 0.07)); break;
     case 'build': tone(220, 0.08, 'square', 0.05); tone(160, 0.12, 'square', 0.05, null, 0.09); tone(330, 0.12, 'triangle', 0.05, null, 0.2); break;
     case 'throw': tone(500, 0.16, 'sine', 0.05, 900); break;
+    case 'splash': tone(760, 0.06, 'sine', 0.018, 260); break;
     case 'wobble': tone(240, 0.06, 'square', 0.04, 200); break;
     case 'catch': [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.14, 'triangle', 0.06, null, i * 0.1)); break;
     case 'break': tone(300, 0.25, 'sawtooth', 0.04, 90); break;
@@ -1039,6 +1421,12 @@ function instRig(sp) {
     tailRest: (t.tailSegs || []).map(n => by(n).rotation.x), trunkRest: (t.trunk || []).map(n => by(n).rotation.x) };
 }
 const animals = [];
+const PAL_COLOR = 0x64f0ad;
+const PAL_RING_GEO = new THREE.RingGeometry(0.81, 1, 32).rotateX(-Math.PI / 2);
+const PAL_RING_MAT = basic(PAL_COLOR, { toneMapped: false, side: THREE.DoubleSide });
+const PAL_COLLAR_GEO = new THREE.TorusGeometry(0.8, 0.2, 8, 20);
+const PAL_COLLAR_MAT = new THREE.MeshLambertMaterial({ color: 0x2fd08a, emissive: 0x0d4a30 });
+const PAL_TAG_MAT = new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0x4a3a00 });
 let uid = 0;
 function spawnAnimal(sp, lvl, x, z, opts = {}) {
   const def = SPECIES[sp], rig = instRig(sp), g = new THREE.Group();
@@ -1046,10 +1434,26 @@ function spawnAnimal(sp, lvl, x, z, opts = {}) {
   const scale = (def.scale || 1) * (opts.pal && def.boss ? 0.5 : 1);
   g.scale.setScalar(scale);
   const maxHp = Math.round(def.boss ? def.hp : def.hp * (1 + 0.28 * (lvl - 1)));
-  const a = { id: ++uid, sp, def, lvl, team: opts.pal ? 'pal' : 'wild', g, rig, scale, x, z, y: heightAt(x, z), heading: rnd(TAU), vx: 0, vz: 0,
+  const a = { id: ++uid, sp, def, lvl, team: opts.pal ? 'pal' : 'wild', g, rig, scale, x, z, y: terrainSurfaceAt(x, z), heading: rnd(TAU), vx: 0, vz: 0,
     hp: maxHp, maxHp, state: 'wander', wt: 0, tx: x, tz: z, home: { x, z }, homeR: opts.homeR || 9, cd: rnd(0.6, 1.4), scd: rnd(2, 6), stun: 0, slow: 0,
     phase: rnd(TAU), hitT: 0, lunge: 0, dazed: false, r: def.r * scale, cy: (rig.bodyY + rig.G * 0.3) * scale, pal: opts.pal || null, boss: !!def.boss && !opts.pal && !!opts.arena,
     arena: opts.arena || null, ko: 0, guard: 0, buff: 0, label: null, active: true };
+  if (a.pal) {
+    const ring = new THREE.Mesh(PAL_RING_GEO, PAL_RING_MAT);
+    ring.position.y = 0.06 / scale;
+    ring.scale.setScalar(Math.max(0.38, a.r * 1.22) / scale);
+    g.add(ring);
+    if (rig.head) {   // a bright collar + tag so pals read as yours from any angle
+      const H = rig.H, collar = new THREE.Mesh(PAL_COLLAR_GEO, PAL_COLLAR_MAT);
+      collar.scale.setScalar(H);
+      collar.position.set(0, -H * 0.3, -H * 0.5);
+      collar.rotation.x = -0.45;
+      const tag = new THREE.Mesh(GEO.sphLo, PAL_TAG_MAT);
+      tag.scale.setScalar(H * 0.22);
+      tag.position.set(0, -H * 1.05, -H * 0.2);
+      rig.head.add(collar, tag);
+    }
+  }
   a.top = (rig.bodyY + rig.G + rig.H * 2.2) * scale;
   g.position.set(a.x, a.y, a.z); g.rotation.y = a.heading;   // place it now, so nothing flashes at the origin before the first update
   animals.push(a);
@@ -1078,7 +1482,10 @@ function spawnWild(sp, near) {
   const def = SPECIES[sp], s = near || randomSpot(def.region, S.mode === 'play' ? P : null);
   const n = def.packOf || 1, pack = [];
   for (let i = 0; i < n; i++) {
-    const a = spawnAnimal(sp, rint(def.lv[0], def.lv[1]), s.x + (i ? rnd(-2, 2) : 0), s.z + (i ? rnd(-2, 2) : 0), { homeR: def.beh === 'territorial' ? 7 : 12 });
+    const lvl = rint(def.lv[0], def.lv[1]);
+    let x = s.x + (i ? rnd(-2, 2) : 0), z = s.z + (i ? rnd(-2, 2) : 0);
+    if (isWet(x, z, 0.6) || blockedAt(x, z, def.r)) ({ x, z } = s);
+    const a = spawnAnimal(sp, lvl, x, z, { homeR: def.beh === 'territorial' ? 7 : 12 });
     pack.push(a);
   }
   if (n > 1) pack.forEach(a => a.pack = pack);
@@ -1124,16 +1531,28 @@ function steer(a, tx, tz, speed, dt, acc = 6) {
 function brake(a, dt, k = 8) { const f = Math.max(0, 1 - dt * k); a.vx *= f; a.vz *= f; }
 function face(a, tx, tz, dt, k = 10) { a.heading += angDiff(a.heading, Math.atan2(tx - a.x, tz - a.z)) * Math.min(1, dt * k); }
 function integrate(a, dt) {
-  const ox = a.x, oz = a.z;
-  a.x += a.vx * dt; a.z += a.vz * dt;
+  const ox = a.x, oz = a.z, nx = ox + a.vx * dt, nz = oz + a.vz * dt;
+  a.x = nx; a.z = nz;
   collide(a, a.r * 0.8, ox, oz);
   if (a.arena) {
     const dx = a.x - a.arena.x, dz = a.z - a.arena.z, d = Math.hypot(dx, dz), lim = a.arena.r - a.r * 0.5;
     if (d > lim) { a.x = a.arena.x + dx / d * lim; a.z = a.arena.z + dz / d * lim; }
   }
-  a.y = heightAt(a.x, a.z);
-  const sp = Math.hypot(a.vx, a.vz);
-  if (sp > 0.25 && !a.act && !a.dazed) a.heading += angDiff(a.heading, Math.atan2(a.vx, a.vz)) * Math.min(1, dt * 8);
+  a.y = terrainSurfaceAt(a.x, a.z);
+  const dx = a.x - ox, dz = a.z - oz, moved = Math.hypot(dx, dz);
+  const requested = Math.hypot(a.vx, a.vz) * dt;
+  // Collision push-outs should neither drive the gait nor turn an animal backwards.
+  a.travel = dx * a.vx + dz * a.vz > 0 ? Math.min(moved, requested) : 0;
+  const small = a.rig.bodyY * a.scale < 0.35;
+  if (small && (a.x !== nx || a.z !== nz)) {
+    const ratio = moved > 0 ? a.travel / (moved * dt) : 0;
+    a.vx = dx * ratio; a.vz = dz * ratio;
+    if (a.state === 'wander' && requested > 0.3 * dt && a.travel < requested * 0.15) a.wt = 0;
+  }
+  if (a.travel > 0.25 * dt && !a.act && !a.dazed) {
+    const turn = angDiff(a.heading, Math.atan2(dx, dz)) * (1 - Math.exp(-dt * 8));
+    a.heading += clamp(turn, -7 * dt, 7 * dt);
+  }
 }
 function aggro(a, ent) {
   if (!ent || a.dazed) return;
@@ -1339,14 +1758,19 @@ function bossThink(a, dt, t) {
 // --------------------------------------------------------------- procedural animation
 const STAR_GEO = new THREE.OctahedronGeometry(1, 0), STAR_MAT = basic(0xffe14d);
 function animateAnimal(a, dt, t) {
-  const r = a.rig, sp = Math.hypot(a.vx, a.vz), legH = Math.max(0.04, r.bodyY * a.scale);
-  a.phase += dt * sp / legH * 1.7;
-  const amp = clamp(sp / (legH * 3 + 0.4), 0, 1) * 0.8;
-  for (const l of r.legs) l.g.rotation.x = Math.sin(a.phase + l.ph) * amp;
-  let bob = Math.abs(Math.sin(a.phase)) * (r.hop ? r.bodyY * 0.9 : r.bodyY * 0.07) * amp;
+  const r = a.rig, legH = r.bodyY * a.scale;
+  const stride = r.hop ? (a.sp === 'squirrel' ? 1.05 : 1.2) : Math.max(0.8, legH * TAU / 1.7);
+  a.phase = (a.phase + a.travel / stride * TAU) % TAU;
+  a.gaitSpeed = lerp(a.gaitSpeed || 0, a.travel / dt, 1 - Math.exp(-dt * 13));
+  const amp = clamp(a.gaitSpeed / (legH * 3 + 0.4), 0, 1) * 0.8;
+  for (const [i, l] of r.legs.entries()) l.g.rotation.x = Math.sin(a.phase + (r.hop ? (i < 2 ? 0 : Math.PI) : l.ph)) * amp;
+  const wave = Math.sin(a.phase);
+  const lift = Math.max(0, wave);
+  const bob = (r.hop ? lift * lift * r.bodyY * 0.55 : Math.abs(wave) * r.bodyY * 0.07) * amp;
   r.body.position.y = r.bodyY + bob;
-  const excited = a.state === 'flee' || a.state === 'chase' ? 2 : 1;
-  r.tailSegs.forEach((g, i) => { g.rotation.y = Math.sin(t * 5 * excited + i * 0.7 + a.id) * 0.22 * excited; });
+  const tailEnergy = clamp(a.gaitSpeed / a.def.speed, 0, 1);
+  a.tailPhase = ((a.tailPhase ?? a.id) + dt * (5 + 4 * tailEnergy)) % TAU;
+  r.tailSegs.forEach((g, i) => { g.rotation.y = Math.sin(a.tailPhase + i * 0.7) * (0.18 + 0.16 * tailEnergy); });
   if (!r.tailSegs.length && r.tail) r.tail.rotation.y = Math.sin(t * 7 + a.id) * 0.3;
   r.head.rotation.x = Math.sin(t * 1.7 + a.id) * 0.07 + (a.state === 'wind' || a.act ? 0.25 : 0);
   r.head.rotation.y = a.idle && a.state === 'wander' ? Math.sin(t * 0.9 + a.id) * 0.4 : 0;
@@ -1791,12 +2215,16 @@ function setRole(p, role) {
   syncPals();
   return true;
 }
-function kennelSpot() { const k = structuresOf('kennel')[0] || BASE; return { x: k.x + rnd(-4, 4), z: k.z + rnd(-4, 4) }; }
+function nearbyDrySpot(at, radius) {
+  const x = at.x + rnd(-radius, radius), z = at.z + rnd(-radius, radius);
+  return isWet(x, z) ? { x: at.x, z: at.z } : { x, z };
+}
+function kennelSpot() { return nearbyDrySpot(structuresOf('kennel')[0] || BASE, 4); }
 function syncPals() {
   for (const p of S.pals) {
     const want = p.role === 'party' || (p.role === 'base' && baseCap() > 0);
     if (want && (!p.ent || p.ent.removed)) {
-      const at = p.role === 'party' ? { x: P.x + rnd(-1.5, 1.5), z: P.z + rnd(-1.5, 1.5) } : kennelSpot();
+      const at = p.role === 'party' ? nearbyDrySpot(P, 1.5) : kennelSpot();
       const a = spawnAnimal(p.sp, p.lvl, at.x, at.z, { pal: p });
       a.hp = p.hp; a.maxHp = p.maxHp; p.ent = a;
       if (a.hp <= 0) a.ko = 6;
@@ -1810,7 +2238,11 @@ function palThink(a, dt, t) {
   a.cd -= dt; a.scd -= dt; a.guard -= dt;
   if (a.ko > 0) {
     a.ko -= dt; a.g.visible = false; a.vx = a.vz = 0;
-    if (a.ko <= 0) { a.hp = Math.ceil(a.maxHp * 0.5); p.hp = a.hp; a.x = P.x + rnd(-1.5, 1.5); a.z = P.z + rnd(-1.5, 1.5); a.g.visible = true; floatText(a, 'Back!', '#bff59a'); }
+    if (a.ko <= 0) {
+      a.hp = Math.ceil(a.maxHp * 0.5); p.hp = a.hp;
+      Object.assign(a, p.role === 'base' ? kennelSpot() : nearbyDrySpot(P, 1.5));
+      a.g.visible = true; floatText(a, 'Back!', '#bff59a');
+    }
     return;
   }
   p.hp = a.hp;
@@ -1841,7 +2273,10 @@ function palThink(a, dt, t) {
   } else {
     const slot = partyPals().indexOf(p), ang = P.heading + Math.PI + (slot - 1) * 0.8, dist = 1.3 + a.r * 2.2;
     const tx = P.x + Math.sin(ang) * dist, tz = P.z + Math.cos(ang) * dist, d = Math.hypot(tx - a.x, tz - a.z);
-    if (d > 35) { a.x = tx; a.z = tz; a.vx = a.vz = 0; }
+    if (d > 35) {
+      Object.assign(a, isWet(tx, tz) ? nearbyDrySpot(P, 1.5) : { x: tx, z: tz });
+      a.vx = a.vz = 0;
+    }
     else if (d > 0.7) steer(a, tx, tz, Math.min(Math.max(a.def.speed, 7.4), d * 2.5 + 1), dt, 6);
     else { brake(a, dt, 5); face(a, P.x, P.z, dt, 2); }
   }
@@ -1977,8 +2412,8 @@ function placeSpot() {
   return { x: Math.round(P.x + Math.sin(P.heading) * d), z: Math.round(P.z + Math.cos(P.heading) * d) };
 }
 function placeProblem(t, x, z) {
-  const b = BUILDS[t], h = heightAt(x, z);
-  if (h < WATER_Y + 0.4) return 'Too wet!';
+  const b = BUILDS[t];
+  if (isWet(x, z, 0.4)) return 'Too wet!';
   for (const a of Object.values(ARENAS)) if (Math.hypot(x - a.x, z - a.z) < a.r + 3) return 'Not in a boss arena!';
   if (Math.abs(heightAt(x + 1, z) - heightAt(x - 1, z)) > 0.9 || Math.abs(heightAt(x, z + 1) - heightAt(x, z - 1)) > 0.9) return 'Too steep here';
   for (const o of obstaclesNear(x, z)) if (Math.hypot(x - o.x, z - o.z) < o.r + b.r * 0.85) return 'Something is in the way';
@@ -2246,6 +2681,8 @@ function updatePlayer(dt) {
   const run = keys.has('shift') && !aiming;
   let sp = (run ? d.run : d.walk) * (1 + 0.015 * (P.lvl - 1)) * (P.slow > 0 ? 0.55 : 1) * (aiming ? 0.55 : 1);
   if (P.override) { mx = P.override.x; mz = P.override.z; sp = P.override.run ? d.run : d.walk; }
+  const wading = !P.air && isWet(P.x, P.z);
+  if (wading) sp *= 0.7;
   const acc = d.accel * (P.air ? 0.4 : 1);
   const k = Math.min(1, dt * acc);
   P.vx += (mx * sp - P.vx) * k; P.vz += (mz * sp - P.vz) * k;
@@ -2254,18 +2691,28 @@ function updatePlayer(dt) {
   else if (Math.hypot(P.vx, P.vz) > 0.6) P.heading += angDiff(P.heading, Math.atan2(P.vx, P.vz)) * Math.min(1, dt * 6);
   const ox = P.x, oz = P.z;
   P.x += P.vx * dt; P.z += P.vz * dt;
-  collide(P, P.r, ox, oz);
+  collide(P, P.r, ox, oz, WADE_DEPTH);
+  if (wading && Math.hypot(P.x - ox, P.z - oz) > 0.6 * dt) {
+    P.splashT = (P.splashT || 0) - dt;
+    if (P.splashT <= 0) {
+      P.splashT = 0.16;
+      burst(P.x, WATER_Y + 0.04, P.z, [0xe8f8ff, 0xa9dcf2, 0xffffff], 5, 1.6, 0.055, 0.4, -7, 1.3);
+      if (Math.random() < 0.35) sfx('splash');
+    }
+  }
   // soft push against animals
   for (const a of animals) {
     if (!a.active || a.capturing || a.ko > 0) continue;
     const dx = P.x - a.x, dz = P.z - a.z, dd = Math.hypot(dx, dz), min = P.r + a.r * 0.8;
     if (dd < min && dd > 1e-3) {
       const push = (min - dd), wP = a.boss ? 1 : a.r > P.r ? 0.6 : 0.3;
-      P.x += dx / dd * push * wP; P.z += dz / dd * push * wP;
-      a.x -= dx / dd * push * (1 - wP); a.z -= dz / dd * push * (1 - wP);
+      const px = P.x + dx / dd * push * wP, pz = P.z + dz / dd * push * wP;
+      const ax = a.x - dx / dd * push * (1 - wP), az = a.z - dz / dd * push * (1 - wP);
+      if (!isWet(px, pz, -WADE_DEPTH)) { P.x = px; P.z = pz; }
+      if (wP < 1 && !isWet(ax, az)) { a.x = ax; a.z = az; }
     }
   }
-  const ground = heightAt(P.x, P.z);
+  const ground = terrainSurfaceAt(P.x, P.z);
   if (P.air) {
     P.vy -= 17 * dt; P.y += P.vy * dt;
     if (P.y <= ground) { P.y = ground; P.air = false; P.vy = 0; P.anim.trigger('Land', { fade: 0.05 }); burst(P.x, P.y + 0.05, P.z, 0xd8c8a8, 6, 1.5, 0.06, 0.35, -2, 0.3); }
@@ -2395,7 +2842,7 @@ function updateLabels() {
     const d = dxz(a, P);
     if (d < (a.boss ? 30 : 16)) list.push([d, a]);
   }
-  list.sort((a, b) => a[0] - b[0]);
+  list.sort((a, b) => Number(!!b[1].pal) - Number(!!a[1].pal) || a[0] - b[0]);
   const show = list.slice(0, 10).map(x => x[1]);
   for (const n of S.npcs || []) if (dxz(n, P) < 6 || n.say > 0) show.push(n);
   while (labelPool.length < show.length) { const el = document.createElement('div'); el.className = 'lab'; $('labels').append(el); labelPool.push(el); }
@@ -2414,10 +2861,13 @@ function updateLabels() {
     }
     const sc = toScreen(a.x, a.y + a.top + 0.25, a.z);
     if (!sc) { el.style.display = 'none'; return; }
-    el.style.display = ''; el.className = 'lab' + (a.team === 'pal' ? ' pal' : '');
+    el.style.display = ''; el.className = 'lab' + (a.pal ? ' pal' : '');
+    const badge = a.pal ? `<span class="palBadge">${a.role === 'base' ? 'Base Pal' : 'Party Pal'}</span>` : '';
     const tag = a.dazed ? '<div class="tag">💫 tuckered out, throw a ball!</div>' : a.state === 'playdead' ? '<div class="tag">playing dead…</div>' : a.stun > 0 ? '<div class="tag">stunned</div>' : a.slow > 0 ? '<div class="tag">slowed</div>' : '';
-    const key = `${a.def.name}|${a.lvl}|${Math.ceil(a.hp)}|${tag}`;
-    if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = `${a.def.icon} ${a.def.name} <span style="color:#ffe36b">Lv ${a.lvl}</span>${tag}<div class="hb"><i style="width:${clamp(a.hp / a.maxHp * 100, 0, 100)}%"></i></div>`; }
+    const hostile = a.engaged || ['chase', 'wind', 'tele', 'dash'].includes(a.state);
+    const health = a.hp < a.maxHp || hostile ? `<div class="hb"><i style="width:${clamp(a.hp / a.maxHp * 100, 0, 100)}%"></i></div>` : '';
+    const key = `${a.id}|${a.lvl}|${badge}|${tag}|${health}`;
+    if (el.dataset.k !== key) { el.dataset.k = key; el.innerHTML = `${badge}${a.def.icon} ${a.def.name} <span style="color:#ffe36b">Lv ${a.lvl}</span>${tag}${health}`; }
     el.style.left = sc.x + 'px'; el.style.top = sc.y + 'px';
   });
 }
@@ -2485,12 +2935,11 @@ function buildMapBase() {
   const ctx = mapBase.getContext('2d'), img = ctx.createImageData(n, n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = -HALF + i * MAPRES, z = -HALF + j * MAPRES, y = heightAt(x, z), k = (j * n + i) * 4;
-    if (y < WATER_Y) { img.data[k] = 95; img.data[k + 1] = 196; img.data[k + 2] = 234; }
+    if (isWet(x, z)) { img.data[k] = 95; img.data[k + 1] = 196; img.data[k + 2] = 234; }
     else { groundColor(x, z, y); _c.convertLinearToSRGB(); const sh = 0.85 + clamp(y * 0.02, -0.1, 0.25); img.data[k] = _c.r * 255 * sh; img.data[k + 1] = _c.g * 255 * sh; img.data[k + 2] = _c.b * 255 * sh; }
     img.data[k + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  ctx.fillStyle = '#62c6ec'; ctx.beginPath(); ctx.arc((-115 + HALF) / MAPRES, (58 + HALF) / MAPRES, 7 / MAPRES, 0, TAU); ctx.fill();
 }
 function drawMinimap() {
   const cv = $('minimap'), ctx = cv.getContext('2d'), W = cv.width, R = 70, sc = W / (R * 2);
@@ -2514,8 +2963,15 @@ function drawMinimap() {
     if (a.boss || !a.active || a.capturing || !a.g.visible) continue;
     if (Math.abs(a.x - P.x) > R || Math.abs(a.z - P.z) > R) continue;
     const [x, y] = to(a.x, a.z);
-    ctx.fillStyle = a.team === 'pal' ? '#4fa8ff' : a.dazed ? '#ffe36b' : (a.state === 'chase' || a.def.beh === 'aggressive' || a.def.beh === 'pack') ? '#ef5b4c' : '#fff';
-    ctx.beginPath(); ctx.arc(x, y, a.team === 'pal' ? 2.5 : 2, 0, TAU); ctx.fill();
+    ctx.beginPath();
+    if (a.pal) {
+      ctx.fillStyle = '#64f0ad'; ctx.strokeStyle = '#143b2f'; ctx.lineWidth = 1.25;
+      ctx.moveTo(x, y - 3.5); ctx.lineTo(x + 3.5, y); ctx.lineTo(x, y + 3.5); ctx.lineTo(x - 3.5, y); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    } else {
+      ctx.fillStyle = a.dazed ? '#ffe36b' : (a.state === 'chase' || a.def.beh === 'aggressive' || a.def.beh === 'pack') ? '#ef5b4c' : '#fff';
+      ctx.arc(x, y, 2, 0, TAU); ctx.fill();
+    }
   }
   for (const n of S.npcs || []) { const [x, y] = to(n.x, n.z); ctx.fillStyle = '#e8873a'; ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.fill(); }
   // quest marker
@@ -2616,9 +3072,32 @@ function loadSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY))
 // Day / night, world upkeep
 // =====================================================================================
 const DAY_LEN = 360;
+const daySun = new THREE.Color(0xfff0d2), duskSun = new THREE.Color(0xffaa69), nightSun = new THREE.Color(0x98afd9);
+const dayFill = new THREE.Color(0xd9ebff), duskFill = new THREE.Color(0xdac9d4), nightFill = new THREE.Color(0xa9b8df);
+function updateNaturalLight(time) {
+  const elevation = Math.sin((time - 0.25) * TAU);
+  const daylight = smooth(-0.13, 0.48, elevation);
+  const twilight = smooth(-0.42, -0.10, elevation);
+  const azimuth = (time - 0.5) * 6.0 + 0.8;
+  sunDir.set(Math.sin(azimuth), 0.10 + 1.37 * Math.max(0, elevation), Math.cos(azimuth)).normalize();
+  sun.intensity = 0.20 + 0.85 * twilight + 1.30 * daylight;
+  sun.color.copy(nightSun).lerp(duskSun, twilight).lerp(daySun, daylight);
+  hemi.intensity = 0.65 + 0.26 * twilight + 0.48 * daylight;
+  hemi.color.copy(nightFill).lerp(duskFill, twilight).lerp(dayFill, daylight);
+  hemi.groundColor.setHex(0x9a9474);
+  const { horizon, zenith, lightDirection, warmGlow, lightLevel } = skyUniforms;
+  horizon.value.copy(skyNight[0]).lerp(skyTwilight[0], twilight).lerp(skyDay[0], daylight);
+  zenith.value.copy(skyNight[1]).lerp(skyTwilight[1], twilight).lerp(skyDay[1], daylight);
+  lightDirection.value.copy(sunDir);
+  warmGlow.value = twilight * (1 - daylight);
+  lightLevel.value = 0.05 + twilight * 0.95;
+  scene.background.copy(horizon.value);
+  scene.fog.color.copy(horizon.value);
+}
 function updateDay(dt) {
   S.time += dt / DAY_LEN;
   if (S.time >= 1) { S.time -= 1; S.day++; }
+  if (!CLASSIC_LOOK) { updateNaturalLight(S.time); return; }
   const e = Math.sin((S.time - 0.25) * TAU), dayF = smooth(-0.15, 0.3, e);
   sun.intensity = 0.3 + 1.9 * dayF;
   sun.color.setHSL(lerp(0.6, 0.1, dayF), 0.5, 0.82 + 0.12 * dayF);
@@ -2734,12 +3213,18 @@ function titleUpdate(dt) {
 }
 let hoverDog = null;
 const clock = new THREE.Clock();
+function renderWorld() {
+  if (effect) { effect.render(scene, camera); return; }
+  landscapeSky.position.copy(camera.position);
+  windTime.value = clock.elapsedTime;
+  renderer.render(scene, camera);
+}
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.05);
-  fpsN++; fpsT += dt; if (fpsT > 1) { fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0; }
+  const elapsed = clock.getDelta(), dt = Math.min(elapsed, 0.05);
+  fpsN++; fpsT += elapsed; if (fpsT > 1) { fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0; }
   if (S.mode === 'title') titleUpdate(dt);
   else if (S.mode === 'play') { if (!paused) simulate(dt); frameUI(dt); }
-  if (S.mode !== 'loading') effect.render(scene, camera);
+  if (S.mode !== 'loading') renderWorld();
 });
 
 // =====================================================================================
@@ -2873,9 +3358,9 @@ addEventListener('mouseup', e => {
   if (pressedHere) mouse.button = null;
   if (e.button === 2) { releaseAim('mouse'); return; }
   if (e.button !== 0 || !pressedHere || !canUseControls() || mouse.drag || e.target !== cv) return;
-  if (aiming) fireAim();
+  if (placing) confirmPlace();
+  else if (aiming) fireAim();
   else if (!pointerLocked() && e.isTrusted && lockPointer()) return;
-  else if (placing) confirmPlace();
   else bite();
 });
 cv.addEventListener('wheel', e => {
@@ -2900,6 +3385,7 @@ function placeTitleDogs() {
 }
 function showTitle() {
   S.mode = 'title';
+  if (!CLASSIC_LOOK) updateNaturalLight(0.42);
   placeTitleDogs();
   $('title').hidden = false; $('hud').hidden = true;
   const sv = loadSave();
@@ -3012,7 +3498,7 @@ if (VERIFY) {
       P.override = null;
       hudDirty = true;
       frameUI(1 / 60);
-      effect.render(scene, camera);
+      renderWorld();
       return this.status();
     },
     face(id) { const a = typeof id === 'object' ? id : findA(id); if (a) { P.heading = Math.atan2(a.x - P.x, a.z - P.z); CAM.yaw = P.heading + Math.PI; } return !!a; },
@@ -3026,6 +3512,12 @@ if (VERIFY) {
     gather(type) { const n = nearestOf(nodes.filter(n => n.avail && (!type || n.type === type))); if (!n) return false; P.x = n.x + 0.9; P.z = n.z; P.y = heightAt(P.x, P.z); startGather(n); return n.type; },
     build(t, x, z, free = false) { if (!free && !canAfford(BUILDS[t].cost)) return 'cannot afford'; const sx = x ?? Math.round(P.x + 3), sz = z ?? Math.round(P.z); const bad = placeProblem(t, sx, sz); if (bad) return bad; placeStructure(t, sx, sz, 0, free); return 'ok'; },
     placeViaUI(t) { startPlacing(t); updatePlacing(simT); const bad = placing?.bad; confirmPlace(); return bad || 'ok'; },
+    selectBuild: startPlacing,
+    animalMotion(id) {
+      const a = findA(id);
+      return a && { x: a.x, z: a.z, heading: a.heading, lift: (a.rig.body.position.y - a.rig.bodyY) * a.scale, state: a.state };
+    },
+    ground(x, z) { return { h: heightAt(x, z), surface: terrainSurfaceAt(x, z), wet: isWet(x, z), blocked: blockedAt(x, z, P.r), water: WATER_Y }; },
     craft(id, n = 1) { return craft(id, n); },
     setRole(palId, role) { const p = S.pals.find(p => p.id === palId); return p ? setRole(p, role) : false; },
     interact() { const it = interactions()[0]; interact(); return it?.label || null; },
@@ -3034,7 +3526,7 @@ if (VERIFY) {
     hurtPlayer(n) { hurtPlayer(n, null, 0); return P.hp; },
     setTime(t) { S.time = t; updateDay(0); },
     camera(yaw, pitch, dist) { if (yaw != null) CAM.yaw = yaw; if (pitch != null) CAM.pitch = pitch; if (dist != null) CAM.want = CAM.dist = dist; },
-    aimProbe() { const t = aimTarget(); return { x: +t.x.toFixed(1), z: +t.z.toFixed(1), a: t.a?.id ?? null, list: animals.filter(a => a.team === "wild" && dxz(a, P) < 24).map(a => { const sc = toScreen(a.x, a.y + captureHeight(a), a.z); return { id: a.id, active: a.active, vis: a.g.visible, d: +dxz(a, P).toFixed(1), px: sc ? Math.round(Math.hypot(sc.x - innerWidth / 2, sc.y - innerHeight / 2)) : null }; }) }; },
+    aimProbe() { const t = aimTarget(); const r = viewRay(); return { cam: [camera.position.x, camera.position.y, camera.position.z].map(v => +v.toFixed(2)), dir: [r.direction.x, r.direction.y, r.direction.z].map(v => +v.toFixed(3)), pitch: +CAM.pitch.toFixed(3), aimK: +CAM.aim.toFixed(2), dist: +CAM.dist.toFixed(2), x: +t.x.toFixed(1), z: +t.z.toFixed(1), a: t.a?.id ?? null, list: animals.filter(a => a.team === "wild" && dxz(a, P) < 24).map(a => { const sc = toScreen(a.x, a.y + captureHeight(a), a.z); return { id: a.id, active: a.active, vis: a.g.visible, d: +dxz(a, P).toFixed(1), px: sc ? Math.round(Math.hypot(sc.x - innerWidth / 2, sc.y - innerHeight / 2)) : null }; }) }; },
     aim(on) { if (on) beginAim('verify'); else cancelAim(); },
     view(id) {
       const a = findA(id), t = aiming ? aimTarget() : null;
