@@ -212,6 +212,11 @@ export class DogAnimator {
       if (this.overlay) this.overlay.action.stop();
       const upper = this._upperClip(clip);
       const a = this.overlayMixer.clipAction(upper);
+      // The previous run can still be queued for cleanup when this clip is retriggered.
+      if (this._pendingStop === a) {
+        a.stop();
+        this._pendingStop = null;
+      }
       a.reset().setLoop(THREE.LoopOnce, 0);
       a.clampWhenFinished = true;
       a.play();
@@ -276,6 +281,8 @@ export class DogAnimator {
     e.rate = fade > 0 ? 1 / fade : Infinity;
     if (!isFinite(e.rate)) e.w = target;
     action.enabled = true;
+    // a base clip faded to zero under a one-shot gets stopped; fading it back in must restart it
+    if (target > 0 && !action.isScheduled()) action.play();
     action.setEffectiveWeight(e.w * (e.mul ?? 1));
   }
 

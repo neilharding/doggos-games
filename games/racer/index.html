@@ -299,7 +299,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { DogAnimator } from '../shared/dogAnimator.js';
+import { DogAnimator } from '../shared/dogAnimator.js?v=4';
 
 const $ = id => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -1551,11 +1551,18 @@ function animDrive(r, dt) {
   animReact(r);
   r.animLand = Math.max(0, (r.animLand || 0) - dt);
   const landing = Math.max(r.landing || 0, r.animLand);
-  a.setLean(r.fall ? 0 : animLean(r.lean));
-  a.setBrace(Math.max(r.boost > 0 ? .7 : 0, clamp(landing * 4, 0, 1)));
+  a.setLean(r.fall ? 0 : animLean(r.lean + r.impactSide * .34));
+  a.setBrace(Math.max(r.boost > 0 ? .7 : 0, clamp(landing * 4, 0, 1), r.impactBrace));
   a.setTuck(r.air > .05 && !r.fall ? 1 : 0);
-  if (r.animGlare && now < r.animGlareUntil) a.lookAt(animLook.set(r.animGlare.x, r.animGlare.y + 1.3, r.animGlare.z));
-  else if (r.animGlare) { r.animGlare = null; a.lookAt(null); }
+  if (r.animGlare && now < r.animGlareUntil) {
+    a.lookAt(animLook.set(r.animGlare.x, r.animGlare.y + 1.3, r.animGlare.z));
+  } else if (Math.abs(r.impactSide) > .07) {
+    const cos = Math.cos(r.angle), sin = Math.sin(r.angle), side = 3.2 * r.impactSide;
+    a.lookAt(animLook.set(r.x + 2.5 * cos + side * sin, r.y + r.driver.deck + 1, r.z - 2.5 * sin + side * cos), r.impactBrace);
+  } else {
+    r.animGlare = null;
+    a.lookAt(null);
+  }
   a.update(dt);
 }
 // Bark when a dog gains a place, at most every few seconds each.
@@ -1618,6 +1625,20 @@ let assist = false;
 const verify = new URLSearchParams(location.search).has('verify');
 const stats = {};
 const fixedStep = 1 / 60;
+const kartFootprints = { wagon: [1.30, .74], board: [1.42, .64], scooter: [1.13, .46] };
+const kartContact = {
+  hitSpeed: .75, maxImpact: 8.2, restitution: .10, contactMemory: .14,
+  correction: .72, maxCorrection: .17, scrapeInterval: .12,
+  forwardTransfer: .65, maxShove: 4.6, shoveDecay: 5.4,
+  yawGain: .46, maxYawRate: 1.65, yawDecay: 11,
+  springRate: 15.5, springDamping: .62, rollKick: 1.40, pitchKick: .98, liftKick: .48,
+  braceScale: 2.65, driverDecay: 8
+};
+const kartImpactPose = ['impactRoll', 'impactPitch', 'impactLift', 'impactSide', 'impactBrace'];
+const kartImpactState = { knockX: 0, knockZ: 0, impactYaw: 0,
+  impactRoll: 0, impactRollRate: 0, impactPitch: 0, impactPitchRate: 0, impactLift: 0, impactLiftRate: 0,
+  impactSide: 0, impactBrace: 0 };
+const kartPairs = new Map();
 const checkpoints = [shortcutStart-9, shortcutEnd+8, bridgeEnd+4, crest+6, bankEnd, hairpin+14];
 const hud = {
   place: $('place'), lap: $('lap'), speed: $('speed'), count: $('count'), notice: $('notice'),
@@ -1652,7 +1673,7 @@ function resetRacer(r, slot) {
     lean: 0, air: 0, vertical: 0, boost: 0, slow: 0, spin: 0, invulnerable: 0,
     fall: 0, jumpLock: 0, driftDir: 0, charge: 0, sparkClock: 0,
     item: null, itemAge: 0, wrong: 0, finished: 0, decoy: null, stalled: 0,
-    bumpLock: 0, kartLock: 0, knockX: 0, knockZ: 0, wobble: 0, wobbleDir: 1, grass: 0, trick: false, cutIndex: null, cutLap: -1, lapTimes: [], lapStart: 0, peak: 0, lastPlace: 0, hop: 0, landing: 0
+    bumpLock: 0, scrubClock: 0, ...kartImpactState, grass: 0, trick: false, cutIndex: null, cutLap: -1, lapTimes: [], lapStart: 0, peak: 0, lastPlace: 0, hop: 0, landing: 0
   });
   rememberSafe(r);
   animReset(r);
@@ -1679,8 +1700,9 @@ function startRace() {
   grid.forEach(resetRacer);
   for (const effect of effects) scene.remove(effect.root);
   effects.length = particles.length = finishers.length = 0;
+  kartPairs.clear();
   boxes.forEach(box => box.cooldown = 0);
-  Object.assign(stats, { autoResets:0, wallHits:0, boostPads: 0, aiShortcuts: 0, pickups: 0, items: 0, jumps: 0, falls: 0, turbos: 0, usedTypes: {}, playerFalls: 0, playerTurbos: 0 });
+  Object.assign(stats, { autoResets:0, wallHits:0, boostPads: 0, aiShortcuts: 0, pickups: 0, items: 0, jumps: 0, falls: 0, turbos: 0, usedTypes: {}, playerFalls: 0, playerTurbos: 0, kartBumps: 0, kartScrapes: 0 });
   raceSeed = 3337;
   countdown = 3;
   elapsed = finishDelay = uiTimer = 0;
@@ -1781,12 +1803,12 @@ function pickup(r) {
     return;
   }
 }
-function spawnParticle(x, y, z, color, speed, life = .46) {
+function spawnParticle(x, y, z, color, speed, life = .46, random = raceRandom) {
   if (particles.length >= (mobile ? 42 : 145)) return;
-  const a = raceRandom() * TAU;
-  const force = (.24 + .76 * raceRandom()) * speed;
-  particles.push({ x, y, z, vx: Math.cos(a) * force, vy: speed * (.35 + .62 * raceRandom()),
-    vz: Math.sin(a) * force, life, max: life, color, size: .07 + .14 * raceRandom() });
+  const a = random() * TAU;
+  const force = (.24 + .76 * random()) * speed;
+  particles.push({ x, y, z, vx: Math.cos(a) * force, vy: speed * (.35 + .62 * random()),
+    vz: Math.sin(a) * force, life, max: life, color, size: .07 + .14 * random() });
 }
 function burst(x, y, z, color, count, speed, life) {
   for (let i = 0; i < count; i++) spawnParticle(x, y, z, color, speed, life);
@@ -1933,7 +1955,8 @@ function doRespawn(r,manual=false) {
   r.progress = safe.progress;
   r.laps = safe.laps;
   r.gate = safe.gate;
-  r.speed = r.air = r.vertical = r.fall = r.wrong = r.spin = r.slow = r.boost = r.stalled = r.knockX = r.knockZ = r.wobble = 0;
+  r.speed = r.air = r.vertical = r.fall = r.wrong = r.spin = r.slow = r.boost = r.stalled = r.scrubClock = 0;
+  Object.assign(r, kartImpactState);
   r.driftDir = r.charge = 0;
   if (r.anim) r.anim.motion.init = false;
   r.invulnerable = 1.65;
@@ -1949,6 +1972,7 @@ function splash(r) {
   }
   r.fall = .92;
   r.boost = r.air = r.vertical = r.driftDir = r.charge = 0;
+  Object.assign(r, kartImpactState);
   burst(r.x, .14, r.z, 0x9be7e4, 24, 6, .61);
 }
 function playerInput() {
@@ -2056,7 +2080,7 @@ function drive(r, input, dt) {
   r.invulnerable = Math.max(0, r.invulnerable - dt);
   r.boost = Math.max(0, r.boost - dt);
   r.slow = Math.max(0, r.slow - dt);
-  r.bumpLock=Math.max(0,r.bumpLock-dt);r.kartLock=Math.max(0,r.kartLock-dt);
+  r.bumpLock = Math.max(0, r.bumpLock - dt);
   r.spin = Math.max(0, r.spin - dt);
   r.jumpLock = Math.max(0, r.jumpLock - dt);
   if (r.item) r.itemAge += dt;
@@ -2108,13 +2132,13 @@ function drive(r, input, dt) {
   r.peak=Math.max(r.peak,r.speed);
   const steeringPower = Math.min(1, Math.abs(r.speed) / 4.2) * (r.speed < 0 ? -.8 : 1);
   const driftSteer = r.driftDir ? .69 * steer + .30 * r.driftDir : steer;
-  r.angle = angleDiff(r.angle + driftSteer * driver.steer * (r.driftDir ? 1.54 : 1-.12*clamp(r.speed/driver.speed,0,1)) * steeringPower * (r.air ? .63 : 1) * dt, 0);
+  const steerRate = driftSteer * driver.steer * (r.driftDir ? 1.54 : 1-.12*clamp(r.speed/driver.speed,0,1)) * steeringPower * (r.air ? .63 : 1);
+  r.angle = angleDiff(r.angle + (steerRate + r.impactYaw) * dt, 0);
   const grip = (snow && r.projection.s>bankStart && r.projection.s<bankEnd ? .63 : 1) * (r.driftDir ? driver.grip * .56 : driver.grip) * (r.air > 0 ? .52 : 1) * (.65 + traction * .35);
   r.motion = angleDiff(r.motion + angleDiff(r.angle, r.motion) * (1 - Math.exp(-grip * dt)), 0);
   r.x += Math.cos(r.motion) * r.speed * dt + r.knockX * dt;
   r.z -= Math.sin(r.motion) * r.speed * dt - r.knockZ * dt;
-  { const fade = Math.exp(-4.2 * dt); r.knockX *= fade; r.knockZ *= fade; if (Math.abs(r.knockX) + Math.abs(r.knockZ) < .05) r.knockX = r.knockZ = 0; }
-  r.wobble = Math.max(0, r.wobble - dt);
+  settleKartImpact(r, dt);
   r.lean = damp(r.lean, -driftSteer * Math.min(.36, Math.abs(r.speed) * .023) - r.driftDir * .12, 8, dt);
 
   let projection = trackProjection(r.x,r.z,r.projection.index);
@@ -2198,6 +2222,10 @@ function drive(r, input, dt) {
   }
   pickup(r);
 }
+function impactPoseLift(r) {
+  // Raise the pivot as the chassis rocks so the loaded wheels stay near the road.
+  return Math.max(-.018, r.impactLift + .52 * Math.abs(r.impactRoll) + .85 * Math.abs(r.impactPitch));
+}
 function updatePose(r, dt) {
   r.root.position.set(r.x, r.y, r.z);
   r.root.rotation.y = r.angle + (r.spin ? -(r.spin/r.spinDuration) * TAU : 0);
@@ -2207,16 +2235,17 @@ function updatePose(r, dt) {
   // v7: the dog leans itself (additive LeanLeft/Right), so the kart only rolls a little. Falls keep the rigid tumble.
   const rigid = !r.anim || r.fall > 0;
   r.pose.rotation.set((rigid ? r.lean : r.lean * .35) - bank, 0, r.fall ? -.3 : clamp(r.vertical * .039, -.25, .23));
-  if (r.wobble > 0 && !r.fall) { const w = r.wobble / .55; r.pose.rotation.x += r.wobbleDir * .32 * w * Math.cos((1 - w) * 22); r.pose.rotation.z += .1 * w * Math.sin((1 - w) * 27); }
-  r.pose.position.y=Math.sin(Math.PI*clamp(r.hop/.24,0,1))*.23;
+  r.pose.rotation.x += r.impactRoll;
+  r.pose.rotation.z += r.impactPitch;
+  r.pose.position.y = Math.sin(Math.PI * clamp(r.hop / .24, 0, 1)) * .23 + impactPoseLift(r);
   const pace = clamp(r.speed/r.driver.speed,0,1);
   const bump = Math.sin(elapsed*18+r.id) * pace * (r.projection.distance > ROAD ? .085 : .029);
   r.rider.position.y = r.driver.deck - .12*pace + bump - r.landing*.26;
   const squash = clamp(r.landing*.48 - bump*.42, -.05, .14);
   r.rider.scale.set(1+squash*.4,1-squash,1+squash*.4);
   r.rider.rotation.y=r.trick ? TAU*clamp((elapsed-r.trickAt)/.58,0,1) : 0;
-  r.rider.rotation.x = rigid ? r.lean * .92 : 0;
-  r.rider.rotation.z = clamp(r.vertical * .018, -.12, .10);
+  r.rider.rotation.x = rigid ? r.lean * .92 + r.impactSide * .17 : 0;
+  r.rider.rotation.z = clamp(r.vertical * .018, -.12, .10) - r.impactPitch * .65;
   r.wheelAngle = angleDiff(r.wheelAngle - (mode==='grid' && r===player && player.startWindow>1 && (keys.has('w') || keys.has('arrowup')) ? 9 : r.speed) * dt / .28, 0);
   r.wheels.forEach(wheel => wheel.rotation.z = r.wheelAngle);
   r.contact.position.set(r.x, r.y - r.air + .015, r.z);
@@ -2234,57 +2263,157 @@ function updatePose(r, dt) {
     }
   }
 }
+const impactSprings = [['impactRoll', 'impactRollRate'], ['impactPitch', 'impactPitchRate'], ['impactLift', 'impactLiftRate']];
+function settleKartImpact(r, dt) {
+  const { shoveDecay, yawDecay, springRate, springDamping, driverDecay } = kartContact;
+  const shoveFade = Math.exp(-shoveDecay * dt), driverFade = Math.exp(-driverDecay * dt);
+  r.knockX *= shoveFade;
+  r.knockZ *= shoveFade;
+  r.impactYaw *= Math.exp(-yawDecay * dt);
+  r.impactSide *= driverFade;
+  r.impactBrace *= driverFade;
+  for (const [position, velocity] of impactSprings) {
+    r[velocity] -= (springRate ** 2 * r[position] + 2 * springDamping * springRate * r[velocity]) * dt;
+    r[position] += r[velocity] * dt;
+  }
+}
+
+// Test the four chassis face normals. The least overlap identifies the reference face.
+function kartBox(r) {
+  const [length, width] = kartFootprints[r.driver.ride];
+  const cos = Math.cos(r.angle), sin = Math.sin(r.angle);
+  return [{ x: cos, z: -sin, half: length }, { x: sin, z: cos, half: width }];
+}
+function chassisContact(a, b, dx, dz) {
+  const axesA = kartBox(a), axesB = kartBox(b);
+  let face, tangent, otherAxes, ref, other, nx, nz, depth = Infinity;
+  for (let body = 0; body < 2; body++) {
+    const axes = body ? axesB : axesA, opposing = body ? axesA : axesB;
+    for (let axis = 0; axis < 2; axis++) {
+      const f = axes[axis], projected = dx * f.x + dz * f.z;
+      const radius = opposing.reduce((sum, t) => sum + t.half * Math.abs(t.x * f.x + t.z * f.z), 0);
+      const overlap = f.half + radius - Math.abs(projected);
+      if (overlap <= 0) return null;
+      if (overlap >= depth) continue;
+      const sign = (projected >= 0 ? 1 : -1) * (body ? 1 : -1);
+      depth = overlap;
+      nx = f.x * sign; nz = f.z * sign;
+      face = f; tangent = axes[1 - axis]; otherAxes = opposing;
+      ref = body ? b : a; other = body ? a : b;
+    }
+  }
+  // Clip the opposing face to the reference face, then use the middle of the contact patch.
+  const [u, v] = otherAxes;
+  const du = u.x * nx + u.z * nz, dv = v.x * nx + v.z * nz;
+  const side = Math.abs(du) >= Math.abs(dv) ? u : v;
+  const span = side === u ? v : u;
+  const direction = (side === u ? du : dv) > 0 ? -1 : 1;
+  const ox = other.x + side.x * side.half * direction - ref.x;
+  const oz = other.z + side.z * side.half * direction - ref.z;
+  const offset = ox * tangent.x + oz * tangent.z;
+  const slope = span.x * tangent.x + span.z * tangent.z;
+  const boundA = (-tangent.half - offset) / slope, boundB = (tangent.half - offset) / slope;
+  let low = clamp(Math.min(boundA, boundB), -span.half, span.half);
+  let high = clamp(Math.max(boundA, boundB), -span.half, span.half);
+  const spanNormal = span.x * nx + span.z * nz;
+  const faceNormal = ox * nx + oz * nz;
+  if (Math.abs(spanNormal) > 1e-6) {
+    const plane = (face.half - faceNormal) / spanNormal;
+    if (spanNormal > 0) high = clamp(plane, low, high);
+    else low = clamp(plane, low, high);
+  }
+  const middle = (low + high) * .5;
+  const inset = Math.min(0, faceNormal + spanNormal * middle - face.half) * .5;
+  return { depth, nx: ref === a ? -nx : nx, nz: ref === a ? -nz : nz,
+    x: ref.x + ox + span.x * middle - nx * inset, z: ref.z + oz + span.z * middle - nz * inset };
+}
+function contactVelocity(r, x, z, nx, nz) {
+  const vx = Math.cos(r.motion) * r.speed + r.knockX + (z - r.z) * r.impactYaw;
+  const vz = -Math.sin(r.motion) * r.speed + r.knockZ - (x - r.x) * r.impactYaw;
+  return vx * nx + vz * nz;
+}
+function shoveKart(r, jx, jz, x, z, fresh) {
+  const { forwardTransfer, maxShove, yawGain, maxYawRate, rollKick, pitchKick, liftKick, braceScale } = kartContact;
+  const cos = Math.cos(r.angle), sin = Math.sin(r.angle);
+  const mx = Math.cos(r.motion), mz = -Math.sin(r.motion);
+  const forward = jx * mx + jz * mz;
+  const transfer = forward * forwardTransfer;
+  r.speed += transfer;
+  r.knockX += jx - mx * transfer;
+  r.knockZ += jz - mz * transfer;
+  const slide = Math.hypot(r.knockX, r.knockZ);
+  if (slide > maxShove) {
+    r.knockX *= maxShove / slide;
+    r.knockZ *= maxShove / slide;
+  }
+  if (!fresh) return;
+  const twist = (z - r.z) * jx - (x - r.x) * jz;
+  r.impactYaw = clamp(r.impactYaw + twist * yawGain, -maxYawRate, maxYawRate);
+  const across = jx * sin + jz * cos, along = jx * cos - jz * sin;
+  const strength = Math.hypot(jx, jz);
+  r.impactRollRate = clamp(r.impactRollRate + across * rollKick, -6.4, 6.4);
+  r.impactPitchRate = clamp(r.impactPitchRate + along * pitchKick, -4.6, 4.6);
+  r.impactLiftRate = Math.min(2.6, r.impactLiftRate + strength * liftKick);
+  r.impactSide = clamp(-across / braceScale, -1, 1);
+  r.impactBrace = Math.max(r.impactBrace, clamp(strength / braceScale, 0, 1));
+}
+function paintKartContact(a, b, [dx, dz, fresh]) {
+  const x = (a.x + b.x) * .5 + dx, y = (a.y + b.y) * .5 + .48, z = (a.z + b.z) * .5 + dz;
+  const count = fresh ? 7 : 2;
+  for (let i = 0; i < count; i++) spawnParticle(x, y, z, i % 2 ? 0xffb44b : 0xfff2a8, fresh ? 3.8 : 2, .21, Math.random);
+  if (fresh && (a === player || b === player)) sound('bump');
+}
+function tyreScrub(r, dt) {
+  r.scrubClock = Math.max(0, r.scrubClock - dt);
+  const sin = Math.sin(r.angle), cos = Math.cos(r.angle);
+  const lateral = r.knockX * sin + r.knockZ * cos;
+  if (r.scrubClock || r.fall || r.air > .09 || Math.abs(r.speed) < 3 || Math.abs(lateral) < 1.25) return;
+  r.scrubClock = .065;
+  const wheel = r.wheels[0].position;
+  for (const side of (r.driver.ride === 'scooter' ? [0] : [-1, 1])) {
+    const offset = Math.abs(wheel.z) * side, rear = -Math.abs(wheel.x);
+    spawnParticle(r.x + rear * cos + offset * sin, r.y + .1, r.z - rear * sin + offset * cos,
+      snow ? 0xe4f5ff : beach ? 0xf2d59c : 0xd0bc9a, 1.6, .28, Math.random);
+  }
+}
 function separate() {
-  // v7.3: karts really bump. A fresh contact trades momentum along the contact normal (heavier karts win),
-  // shoves both karts with a decaying knock velocity, jolts their heading and sets them wobbling.
-  // An invulnerable kart (Flynn's howl, Poodle's hop) acts like a battering ram: it shoves but is not shoved.
+  const { hitSpeed, maxImpact, restitution, contactMemory, correction, maxCorrection, scrapeInterval } = kartContact;
   for (let i = 0; i < grid.length; i++) for (let j = 0; j < i; j++) {
-    const a = grid[i], b = grid[j];
-    if (a.fall || b.fall || a.finished || b.finished || Math.abs(a.y - b.y) > .68) continue;
-    const x = a.x - b.x, z = a.z - b.z, distance = Math.hypot(x, z);
-    if (distance >= 1.51 || distance < .001) continue;
-    if (a.invulnerable && b.invulnerable) continue;
-    const nx = x / distance, nz = z / distance;
-    const wa = a.invulnerable ? 50 : a.driver.weight, wb = b.invulnerable ? 50 : b.driver.weight;
-    const shareA = wb / (wa + wb), shareB = 1 - shareA;   // how much of the push each kart takes
-    // world-space velocities (z axis runs opposite to the heading's sine)
-    const vax = Math.cos(a.motion) * a.speed + a.knockX, vaz = -Math.sin(a.motion) * a.speed + a.knockZ;
-    const vbx = Math.cos(b.motion) * b.speed + b.knockX, vbz = -Math.sin(b.motion) * b.speed + b.knockZ;
-    const closing = -((vax - vbx) * nx + (vaz - vbz) * nz);   // > 0 when they are driving into each other
-    if (!a.kartLock && !b.kartLock && (closing > .6 || Math.abs(a.speed - b.speed) > 2)) {
-      const hit = clamp(3.2 + closing * .85, 3.2, 9.5);
-      a.knockX += nx * hit * shareA; a.knockZ += nz * hit * shareA;
-      b.knockX -= nx * hit * shareB; b.knockZ -= nz * hit * shareB;
-      // Rear-end: the chaser gives up speed, the kart in front gets punted forward a little.
-      const ahead = (Math.cos(b.motion) * nx - Math.sin(b.motion) * nz) > 0 ? a : b, behind = ahead === a ? b : a;
-      const gap = behind.speed - ahead.speed;
-      if (gap > 0) {
-        const wAhead = ahead === a ? wa : wb, wBehind = ahead === a ? wb : wa;
-        behind.speed -= gap * .55 * wAhead / (wAhead + wBehind);
-        ahead.speed += gap * .35 * wBehind / (wAhead + wBehind);
-      }
-      for (const [r, side, share] of [[a, 1, shareA], [b, -1, shareB]]) {
-        if (r.invulnerable) continue;
-        const across = side * (nx * -Math.sin(r.motion) - nz * Math.cos(r.motion));   // + when shoved to the kart's left
-        r.wobble = .55; r.wobbleDir = across >= 0 ? 1 : -1;
-        r.angle = angleDiff(r.angle + r.wobbleDir * .16 * share * 2, 0);
-        r.speed *= 1 - .08 * share;
-        if (r === player) r.landing = Math.max(r.landing, .16 + .1 * share);
-      }
-      a.kartLock = b.kartLock = .3;
-      stats.kartBumps = (stats.kartBumps || 0) + 1;
-      burst((a.x + b.x) / 2, (a.y + b.y) / 2 + .55, (a.z + b.z) / 2, 0xfff2a8, 7, 3.4, .3);
-      if (a === player || b === player) sound('bump');
+    const a = grid[i], b = grid[j], key = i * grid.length + j;
+    if (a.fall || b.fall || a.finished || b.finished || Math.abs(a.y - b.y) > .68 || a.invulnerable && b.invulnerable) continue;
+    const dx = a.x - b.x, dz = a.z - b.z;
+    if (dx * dx + dz * dz > 3.2 ** 2) continue;
+    const hit = chassisContact(a, b, dx, dz);
+    if (!hit) continue;
+    const { x, z, nx, nz, depth } = hit;
+    const massA = a.invulnerable ? 0 : 1 / a.driver.weight;
+    const massB = b.invulnerable ? 0 : 1 / b.driver.weight;
+    const shareA = massA / (massA + massB), shareB = 1 - shareA;
+    const closing = contactVelocity(b, x, z, nx, nz) - contactVelocity(a, x, z, nx, nz);
+    let pair = kartPairs.get(key);
+    if (!pair || elapsed - pair.last > contactMemory) {
+      pair = { hit: false, last: elapsed, nextScrape: 0 };
+      kartPairs.set(key, pair);
     }
-    else if (closing > .3) {
-      // Still pressing into each other between bumps: the kart behind can't drive through the one in front.
-      const ahead = (Math.cos(b.motion) * nx - Math.sin(b.motion) * nz) > 0 ? a : b, behind = ahead === a ? b : a;
-      if (behind.speed > ahead.speed && !behind.invulnerable) behind.speed = moveTowards(behind.speed, ahead.speed + 1, closing * .5);
+    pair.last = elapsed;
+    const fresh = !pair.hit && closing > hitSpeed;
+    const shove = fresh ? Math.min(maxImpact, closing * (1 + restitution)) : clamp(closing, 0, 1.6) * .36;
+    if (shove > 0) {
+      if (massA) shoveKart(a, nx * shove * shareA, nz * shove * shareA, x, z, fresh);
+      if (massB) shoveKart(b, -nx * shove * shareB, -nz * shove * shareB, x, z, fresh);
     }
-    // Always resolve the overlap so karts never sit inside each other.
-    const push = (1.51 - distance) * .8;
-    if (!a.invulnerable) { a.x += nx * push * shareA; a.z += nz * push * shareA; }
-    if (!b.invulnerable) { b.x -= nx * push * shareB; b.z -= nz * push * shareB; }
+    if (fresh || elapsed >= pair.nextScrape && (closing > .10 || depth > .025)) {
+      if (fresh) { pair.hit = true; stats.kartBumps++; }
+      else stats.kartScrapes++;
+      pair.nextScrape = elapsed + scrapeInterval;
+      // Keep sparks on the rendered karts when a peer is interpolating an older position.
+      const cue = [x - (a.x + b.x) * .5, z - (a.z + b.z) * .5, fresh];
+      paintKartContact(a, b, cue);
+      if (network && !network.client) network.send({ type: 'kartContact', a: a.slot, b: b.slot, cue }, !fresh);
+    }
+    const push = Math.min(maxCorrection, Math.max(0, depth - .012) * correction);
+    a.x += nx * push * shareA; a.z += nz * push * shareA;
+    b.x -= nx * push * shareB; b.z -= nz * push * shareB;
   }
 }
 
@@ -2407,6 +2536,10 @@ function updateCamera(dt) {
     const distance = (7.55 + 1.85*SIZE[player.driver.name]**2) * Math.tan(THREE.MathUtils.degToRad(32)) / Math.tan(THREE.MathUtils.degToRad(clamp(camera.fov,64,81)/2));
     desiredCamera.set(player.x - dx * distance, player.y - player.air * .32 + 3.85 + 1.65*SIZE[player.driver.name]**3 + Math.sin(now*68)*(.028*Math.min(1,player.speed/24)+player.landing*.4), player.z - dz * distance);
     desiredLook.set(player.x + dx * 13, player.y - player.air * .7 + 2.65, player.z + dz * 13);
+    const kick = player.impactRoll * 1.35;
+    desiredCamera.x += -dz * kick + dx * player.impactPitch;
+    desiredCamera.y += player.impactLift * 1.6;
+    desiredCamera.z += dx * kick + dz * player.impactPitch;
     sun.target.position.set(player.x, 0, player.z);
   }
   const racing=mode==='grid'||mode==='race';
@@ -2461,9 +2594,11 @@ function simulate(inputs,dt) {
       r.speed = moveTowards(r.speed, 0, 9 * dt);
       r.x += Math.cos(r.motion) * r.speed * dt;
       r.z -= Math.sin(r.motion) * r.speed * dt;
+      settleKartImpact(r, dt);
     }
   }
   separate();
+  for (const r of grid) tyreScrub(r, dt);
   updateItems(dt);
   updateParticles(dt);
   recordFrame();
@@ -2845,7 +2980,8 @@ function finishGhostLap(){
 }
 function recordFrame(){
   if(++recordTick%3 || player.finished && elapsed-player.finished>1.15)return;
-  frames[frameWrite]=grid.map(r=>[...transform(r),r.lean,r.air,r.boost>0?1:0,r.pose.rotation.x,r.pose.rotation.z]);frameWrite=(frameWrite+1)%100;
+  frames[frameWrite]=grid.map(r=>[...transform(r),r.lean + r.impactSide * .34,r.air,r.boost>0?1:0,
+    r.pose.rotation.x,r.pose.rotation.z,r.pose.position.y,r.rider.rotation.z,r.impactBrace]);frameWrite=(frameWrite+1)%100;
   if(eventType!=='timetrial')return;
   const t=elapsed-player.lapStart;
   samples.push([t,...transform(player)]);
@@ -2872,8 +3008,10 @@ function paintReplay(dt=0){
   const f=clamp(replayTime/5*(frames.length-1),0,Math.max(0,frames.length-1));
   grid.forEach((r,i)=>{const a=frames[Math.floor(f)]?.[i],b=frames[Math.ceil(f)]?.[i];if(!a||!b)return;
     const t=f%1;r.root.visible=true;r.root.position.set(mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t));r.root.rotation.y=a[3]+angleDiff(b[3],a[3])*t;r.contact.visible=false;
-    if(r.anim && a.length>4){const lean=mix(a[4],b[4],t);r.pose.rotation.set(mix(a[7],b[7],t),0,mix(a[8],b[8],t));r.rider.rotation.x=0;
-      r.anim.setLean(animLean(lean));r.anim.setTuck(mix(a[5],b[5],t)>.05?1:0);r.anim.setBrace(a[6]?.7:0);r.anim.update(dt);}});
+    if(a.length>4){const lean=mix(a[4],b[4],t);r.pose.rotation.set(mix(a[7],b[7],t),0,mix(a[8],b[8],t));
+      r.pose.position.y=mix(a[9],b[9],t);r.rider.rotation.z=mix(a[10],b[10],t);r.rider.rotation.x=r.anim?0:lean*.92;
+      if(r.anim){r.anim.lookAt(null);r.anim.setLean(animLean(lean));r.anim.setTuck(mix(a[5],b[5],t)>.05?1:0);
+        r.anim.setBrace(Math.max(a[6]?.7:0,mix(a[11],b[11],t)));r.anim.update(dt);}}});
 }
 addEventListener('pointerdown',()=>{if(mode==='replay')showResults();});
 // Keep signaling and transport alive in the lobby while each circuit loads its scene.
@@ -2896,7 +3034,8 @@ function mirrorEffects(list){
   }
   for(const [id,root] of mirroredEffects)if(!active.has(id)){scene.remove(root);mirroredEffects.delete(id);}
 }
-const netFields='x y z angle motion speed progress laps gate finished wheelAngle lean air vertical boost slow spin spinDuration invulnerable fall driftDir charge zoom cooldown lapStart knockX knockZ wobble wobbleDir'.split(' ');
+const netFields = 'x y z angle motion speed progress laps gate finished wheelAngle lean air vertical boost slow spin spinDuration invulnerable fall driftDir charge zoom cooldown lapStart'.split(' ').concat(Object.keys(kartImpactState));
+const interpolatedFields = ['x', 'y', 'z', ...kartImpactPose];
 function emitEvent(kind,r,value){if(network && !network.client)network.send({type:'event',kind,slot:r.slot,value});}
 function broadcastState(reliable=false){
   const state=grid.map(r=>({...Object.fromEntries(netFields.map(k=>[k,r[k]||0])),item:r.item,lapTimes:r.lapTimes}));
@@ -2906,13 +3045,19 @@ function clientTick(){
   const input=assist && mode==='race'?aiInput(player):playerInput();
   if(input.item || input.move || resetPressed)network.send({type:'action',item:input.item,move:input.move,reset:resetPressed});
   itemPressed=movePressed=resetPressed=false;
-  if(mode==='race' && !player.finished){elapsed+=fixedStep;drive(player,input,fixedStep);}
+  if (mode === 'race') {
+    if (!player.finished) { elapsed += fixedStep; drive(player, input, fixedStep); }
+    else settleKartImpact(player, fixedStep);
+  }
   if(++netTick%2===0)network.send({type:'input',seq:netTick,input,state:transform(player)},true);
   const t=performance.now()-100;
   while(historyFrames.length>2 && historyFrames[1].at<t)historyFrames.shift();
   const [a,b=a]=historyFrames;
   if(a)grid.forEach((r,i)=>{if(r===player)return;const l=a.state[i],h=b.state[i],f=clamp((t-a.at)/(b.at-a.at||1),0,1);
-    for(const k of ['x','y','z'])r[k]=mix(l[k],h[k],f);r.angle=l.angle+angleDiff(h.angle,l.angle)*f;});
+    for (const k of interpolatedFields) r[k] = mix(l[k] ?? 0, h[k] ?? 0, f);
+    r.angle=l.angle+angleDiff(h.angle,l.angle)*f;});
+  for (const r of grid) tyreScrub(r, fixedStep);
+  updateParticles(fixedStep);
   recordFrame();
 }
 function receiveRace(msg,slot){
@@ -2938,6 +3083,7 @@ function receiveRace(msg,slot){
     boxes.forEach((b,i)=>b.cooldown=msg.boxes[i]);
   }
   if(msg.type==='replay' && mode==='race'){network.classification=msg.order;beginReplay();}
+  if (msg.type === 'kartContact' && mode === 'race') paintKartContact(grid[msg.a], grid[msg.b], msg.cue);
   if(msg.type==='event'){
     const r=grid[msg.slot];
     if(msg.kind==='move')paintMove(r,grid[msg.value]);
@@ -3251,6 +3397,7 @@ Promise.all(DRIVERS.slice(0, 3).map(loadDog)).then(assets => {
     const animCounts = {};
     racers.forEach(r => { if (!r.anim) return; const fire = r.anim.trigger.bind(r.anim);
       r.anim.trigger = (n, o) => { const k = r.driver.name + ':' + n; animCounts[k] = (animCounts[k] || 0) + 1; return fire(n, o); }; });
+    let bumpTest;
     window.fetchGrandPrix = {
       pause(value = true) { manualClock = value; },
       // v7: animator state per racer, trigger counts, and the mean cost of tick+draw (GPU flushed) in ms.
@@ -3283,6 +3430,48 @@ Promise.all(DRIVERS.slice(0, 3).map(loadDog)).then(assets => {
         Object.assign(rival,{speed:0,fall:0,air:0,projection:closest(p.x,p.z),x:p.x,z:p.z,y:p.y,finished:0,invulnerable:0,slow:0,spin:0});
         player.angle=player.projection.heading;player.cooldown=0;
         return rival.slot;
+      },
+      bumpFixture({ kind = 'side', speed = 13, rivalSpeed = 19, rivalId = 1, ram = false } = {}) {
+        manualClock = true;
+        startRace();
+        animateMoves(0);
+        const rival = racers[rivalId] && racers[rivalId] !== player ? racers[rivalId] : racers.find(r => r !== player);
+        grid = [player, rival];
+        const rear = kind === 'rear', scrape = kind === 'scrape';
+        const p = frame(36), lane = rear ? 0 : scrape ? 1.38 : 2.12;
+        grid.forEach((r, slot) => {
+          const along = slot ? (rear ? -3.15 : scrape ? 0 : -.85) : 0;
+          const side = slot ? lane : 0;
+          const x = p.x + p.tx * along - p.tz * side, z = p.z + p.tz * along + p.tx * side;
+          const angle = p.angle + (scrape ? (slot ? .019 : -.019) : slot && !rear ? .36 : 0);
+          Object.assign(r, { slot, x, z, y: p.y, angle, motion: angle, speed: slot ? rivalSpeed : speed,
+            progress: 36 + along, projection: closest(x, z), invulnerable: slot && ram ? 2 : 0 });
+          r.root.visible = r.contact.visible = true;
+        });
+        for (const r of racers) if (!grid.includes(r)) r.root.visible = r.contact.visible = false;
+        mode = 'race'; countdown = 0; stats.kartBumps = 0;
+        const inputs = grid.map(r => ({ ...neutral, throttle: clamp(r.speed / r.driver.speed, 0, 1.15) }));
+        bumpTest = { inputs, p };
+        return this.bumpStep(0);
+      },
+      bumpStep(seconds, render = true) {
+        const { inputs, p } = bumpTest;
+        const steps = Math.round(seconds / fixedStep);
+        for (let i = 0; i < steps; i++) {
+          simulate(inputs, fixedStep);
+          if (render && i < steps - 1) grid.forEach(r => updatePose(r, fixedStep));
+        }
+        if (render) {
+          const { x, y, z } = player;
+          cameraOverride = [x + p.tx * 4.8 + p.tz * 6.4, y + 4.4, z + p.tz * 4.8 - p.tx * 6.4,
+            x - p.tz * .55, y + 1, z + p.tx * .55, 38];
+          draw(fixedStep);
+          hud.count.hidden = true;
+        }
+        return { elapsed, bumps: stats.kartBumps, scrapes: stats.kartScrapes, racers: grid.map(r => ({ name: r.driver.name,
+          x: r.x, z: r.z, angle: r.angle, speed: r.speed, knock: [r.knockX, r.knockZ],
+          yawRate: r.impactYaw, roll: r.impactRoll, pitch: r.impactPitch, lift: impactPoseLift(r),
+          brace: r.impactBrace, lean: r.impactSide })) };
       },
       forceMissedCheckpoint(){player.progress=nextGate(player)+6;},
       status() {

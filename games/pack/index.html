@@ -163,17 +163,17 @@
   <ul>
     <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Shift</kbd> run</li>
     <li><kbd>Space</kbd> jump</li>
-    <li><kbd>J</kbd> or click: bite</li>
+    <li><kbd>J</kbd> or left click to bite</li>
     <li><kbd>E</kbd> gather, talk, use, collect</li>
     <li><kbd>Q</kbd> your dog's special move</li>
-    <li>Hold <kbd>R</kbd> to aim a ball, release (or click) to throw</li>
+    <li>Hold right mouse or <kbd>R</kbd> to aim at the crosshair. Release or left click to throw.</li>
     <li><kbd>C</kbd> or mouse wheel while aiming: change ball</li>
     <li><kbd>F</kbd> eat a snack</li>
     <li><kbd>B</kbd> build menu (<kbd>R</kbd> rotates, <kbd>E</kbd>/click places)</li>
     <li><kbd>Tab</kbd> or <kbd>I</kbd>: bag and pack</li>
     <li><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> tell a follower to use its move</li>
-    <li>Drag the mouse or use the arrow keys to look around · wheel zooms</li>
-    <li><kbd>M</kbd> mute · <kbd>Esc</kbd> close menus</li>
+    <li>Click the game to lock the pointer, then move the mouse to look. You can also drag or use the arrow keys. The wheel zooms.</li>
+    <li><kbd>M</kbd> mute · <kbd>Esc</kbd> release the pointer or close menus</li>
   </ul>
   <p class="hint">Catching tip: bite an animal to tire it out first. Lower health, a better ball and a higher level all help. Knocked-out animals are the easiest catch.
   Big bosses can only be caught once they're tuckered out.</p>
@@ -193,7 +193,7 @@
 </div></div>
 <div id="build" class="modal" hidden><div class="sheet panel" style="width:min(560px,94vw)">
   <button class="act sec close" data-close>Close</button>
-  <h2>Build</h2><p class="hint">Pick something, walk to where you want it, then <kbd>E</kbd> or click to place. <kbd>R</kbd> rotates, <kbd>Esc</kbd> cancels.</p><div id="builds"></div>
+  <h2>Build</h2><p class="hint">Choose a building and aim the ghost with the crosshair or cursor. Press <kbd>E</kbd> or left click to place it. <kbd>R</kbd> rotates, <kbd>Esc</kbd> cancels.</p><div id="builds"></div>
 </div></div>
 <div id="win" class="modal" hidden><div class="sheet panel" style="width:min(560px,94vw)">
   <h2 style="font-size:34px">🐘 The Great Elephant joined the pack!</h2>
@@ -219,7 +219,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DogAnimator } from '../shared/dogAnimator.js';
+import { DogAnimator } from '../shared/dogAnimator.js?v=4';
 
 // =====================================================================================
 // Pack & Ball: an open-world creature-collector starring Flynn, Gus and Winnie.
@@ -908,23 +908,30 @@ function makeDog(name) {
 // =====================================================================================
 // Camera + input
 // =====================================================================================
-const CAM = { yaw: 0, pitch: 0.38, dist: 6.5, want: 6.5, t: new THREE.Vector3(), shake: 0, extra: 0 };
+const CAM = { yaw: 0, pitch: 0.38, dist: 6.5, want: 6.5, t: new THREE.Vector3(), shake: 0, aim: 0 };
 const keys = new Set();
-const mouse = { down: false, btn: 0, x: 0, y: 0, sx: 0, sy: 0, drag: false, over: true };
+const mouse = { button: null, x: null, y: null, sx: 0, sy: 0, drag: false };
+const aimInputs = new Set();
 let aiming = false, placing = null, paused = false;
+const viewHeading = () => CAM.yaw + Math.PI;
+function lookBy(yaw, pitch) {
+  CAM.yaw = angDiff(0, CAM.yaw + yaw);
+  if (pitch) CAM.pitch = clamp(CAM.pitch + pitch, aiming ? -0.35 : 0.08, 1.25);
+}
 function updateCamera(dt) {
-  if (keys.has('arrowleft')) CAM.yaw += dt * 2.2;
-  if (keys.has('arrowright')) CAM.yaw -= dt * 2.2;
-  if (keys.has('arrowup')) CAM.pitch = clamp(CAM.pitch + dt * 1.2, 0.08, 1.25);
-  if (keys.has('arrowdown')) CAM.pitch = clamp(CAM.pitch - dt * 1.2, 0.08, 1.25);
+  const yaw = Number(keys.has('arrowleft')) - Number(keys.has('arrowright'));
+  const pitch = Number(keys.has('arrowdown')) - Number(keys.has('arrowup'));
+  if (yaw || pitch) lookBy(yaw * dt * 2.2, pitch * dt * 1.2);
   const boss = activeBoss();
-  const extra = boss ? (boss.sp === 'elephant' ? 8 : 4) : aiming ? 1 : 0;
-  CAM.extra = lerp(CAM.extra, extra, 1 - Math.exp(-dt * 2));
-  CAM.dist = lerp(CAM.dist, CAM.want + CAM.extra, 1 - Math.exp(-dt * 6));
-  const tx = P.x, ty = P.y + 0.55 * SIZE[P.name || 'Flynn'], tz = P.z;
+  const extra = boss ? (boss.sp === 'elephant' ? 8 : 4) : 0;
+  CAM.aim = lerp(CAM.aim, Number(aiming), 1 - Math.exp(-dt * 12));
+  CAM.dist = lerp(CAM.dist, lerp(CAM.want + extra, Math.max(2.2, CAM.want - 2.4), CAM.aim), 1 - Math.exp(-dt * 8));
+  const sy = Math.sin(CAM.yaw), cyaw = Math.cos(CAM.yaw), shoulder = CAM.aim * 0.78;
+  const tx = P.x + cyaw * shoulder, ty = P.y + 0.55 * SIZE[P.name] + CAM.aim * 0.4, tz = P.z - sy * shoulder;
   CAM.t.x = lerp(CAM.t.x, tx, 1 - Math.exp(-dt * 12)); CAM.t.z = lerp(CAM.t.z, tz, 1 - Math.exp(-dt * 12)); CAM.t.y = lerp(CAM.t.y, ty, 1 - Math.exp(-dt * 6));
-  const cp = Math.cos(CAM.pitch), d = CAM.dist;
-  let cx = CAM.t.x + Math.sin(CAM.yaw) * cp * d, cz = CAM.t.z + Math.cos(CAM.yaw) * cp * d, cy = CAM.t.y + Math.sin(CAM.pitch) * d;
+  const elevation = lerp(Math.max(CAM.pitch, 0.08), Math.max(CAM.pitch - 0.3, -0.45), CAM.aim);   // aiming looks flatter so the crosshair starts ~10 m out
+  const cp = Math.cos(elevation), sp = Math.sin(elevation), d = CAM.dist;
+  let cx = CAM.t.x + sy * cp * d, cz = CAM.t.z + cyaw * cp * d, cy = CAM.t.y + sp * d;
   // pull the camera in if it would sit inside a tree canopy
   for (let k = 0; k < 6; k++) {
     let hit = false;
@@ -942,10 +949,50 @@ function updateCamera(dt) {
   CAM.shake = Math.max(0, CAM.shake - dt);
   const sh = CAM.shake * 0.5;
   camera.position.set(cx + rnd(-sh, sh), cy + rnd(-sh, sh), cz + rnd(-sh, sh));
-  camera.lookAt(CAM.t.x, CAM.t.y + 0.15, CAM.t.z);
+  // Preserve the aim angle when the camera is lifted off the ground.
+  camera.lookAt(lerp(CAM.t.x, camera.position.x - sy * cp * d, CAM.aim),
+    lerp(CAM.t.y + 0.15, camera.position.y - sp * d, CAM.aim),
+    lerp(CAM.t.z, camera.position.z - cyaw * cp * d, CAM.aim));
+  camera.updateMatrixWorld();
   // sun + shadow box follow the player
   sun.target.position.set(P.x, P.y, P.z);
   sun.position.copy(sun.target.position).add(sunDir.clone().multiplyScalar(40));
+}
+const viewRaycaster = new THREE.Raycaster();
+function viewRay(x = 0, y = 0) {
+  viewRaycaster.setFromCamera({ x, y }, camera);
+  return viewRaycaster.ray;
+}
+function terrainSight(ray, range) {
+  const { origin, direction } = ray;
+  // Find where the ray exits the range circle around the dog, since the camera sits behind it.
+  const dx = origin.x - P.x, dz = origin.z - P.z, flat = Math.hypot(direction.x, direction.z);
+  const along = (dx * direction.x + dz * direction.z) / flat;
+  const radiusSq = range * range - dx * dx - dz * dz + along * along;
+  const far = radiusSq > 0 ? Math.max(0, Math.sqrt(radiusSq) - along) / flat : 0;
+  const point = new THREE.Vector3();
+  if (direction.y < 0) {
+    let low = 0;
+    for (let t = Math.min(0.5, far); t > 0; t = Math.min(t + 0.5, far)) {
+      ray.at(t, point);
+      if (point.y <= heightAt(point.x, point.z)) {
+        let high = t;
+        for (let i = 0; i < 7; i++) {
+          const mid = (low + high) * 0.5;
+          ray.at(mid, point);
+          if (point.y > heightAt(point.x, point.z)) low = mid; else high = mid;
+        }
+        ray.at(high, point);
+        point.y = heightAt(point.x, point.z);
+        return { point, hit: true };
+      }
+      if (t === far) break;
+      low = t;
+    }
+  }
+  ray.at(far, point);
+  point.y = heightAt(point.x, point.z);
+  return { point, hit: false };
 }
 const sunDir = new THREE.Vector3(0.45, 0.8, 0.35).normalize();
 const CANOPY = { oak: [1.6, 1.0, 4.0], appletree: [1.4, 0.9, 3.4], pine: [1.4, 0.8, 4.4], snowpine: [1.4, 0.8, 4.4], acacia: [2.4, 2.0, 3.0] };
@@ -1474,7 +1521,7 @@ function hurtPlayer(dmg, src, knock = 2.5) {
   if (P.hp <= 0) koPlayer();
 }
 function koPlayer() {
-  P.hp = 0; P.ko = 3.2; P.busy = 0; aiming = false;
+  P.hp = 0; P.ko = 3.2; P.busy = 0; cancelAim();
   P.anim.trigger('LieDown', { mask: 'full' });
   $('fade').textContent = `${P.name} is tuckered out…`;
   $('fade').classList.add('on');
@@ -1538,39 +1585,52 @@ function catchChance(a, type) {
   return clamp(p, 0.02, 0.97);
 }
 function aimTarget() {
-  const fwd = Math.atan2(-Math.sin(CAM.yaw), -Math.cos(CAM.yaw));
-  let best = null, bs = 1e9;
+  const ray = viewRay();
+  const { point, hit } = terrainSight(ray, THROW_RANGE);
+  const groundDepth = hit ? point.distanceTo(ray.origin) : Infinity;
+  const focal = innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360));
+  let best = null, nearest = Infinity;
   for (const a of animals) {
     if (a.team !== 'wild' || a.capturing || !a.active || !a.g.visible) continue;
-    const dx = a.x - P.x, dz = a.z - P.z, d = Math.hypot(dx, dz);
-    if (d > 24 || d < 0.2) continue;
-    const ang = Math.abs(angDiff(fwd, Math.atan2(dx, dz)));
-    if (ang > 0.6) continue;
-    const s = ang * 14 + d;
-    if (s < bs) { bs = s; best = a; }
+    if (dxz(a, P) > THROW_RANGE) continue;
+    const y = a.y + captureHeight(a), sc = toScreen(a.x, y, a.z);
+    if (!sc) continue;
+    const depth = _p4.set(a.x, y, a.z).sub(ray.origin).dot(ray.direction);
+    if (depth > groundDepth + Math.max(1.5, a.r * 2)) continue;
+    const px = Math.hypot(sc.x - innerWidth / 2, sc.y - innerHeight / 2);
+    if (px < nearest && px <= Math.min(78, 32 + focal * a.r / depth)) { nearest = px; best = a; }
   }
-  if (best) {
-    const T = clamp(dxz(best, P) / 13, 0.3, 1.1);
-    const x = best.x + best.vx * T * 0.8, z = best.z + best.vz * T * 0.8;
-    return { x, y: heightAt(x, z) + best.cy, z, a: best };
+  return best ? leadTarget(best) : { x: point.x, y: point.y + 0.12, z: point.z, a: null };
+}
+const THROW_RANGE = 24;
+const flightTime = (dx, dz) => clamp(Math.hypot(dx, dz) / 13, 0.3, 1.1);
+const captureHeight = a => a.cy * (a.dazed ? 0.6 : 1);
+function leadTarget(a) {
+  const s = throwStart();
+  let x = a.x, z = a.z;
+  // Refine flight time for an animal running toward or away from the dog.
+  for (let i = 0; i < 3; i++) {
+    const lead = flightTime(x - s.x, z - s.z);
+    x = a.x + a.vx * lead; z = a.z + a.vz * lead;
   }
-  const x = P.x + Math.sin(fwd) * 9, z = P.z + Math.cos(fwd) * 9;
-  return { x, y: heightAt(x, z) + 0.1, z, a: null };
+  const limit = Math.min(1, THROW_RANGE / Math.hypot(x - P.x, z - P.z));
+  x = lerp(P.x, x, limit); z = lerp(P.z, z, limit);
+  return { x, y: heightAt(x, z) + captureHeight(a), z, a };
 }
 function launchVel(sx, sy, sz, tg) {
-  const dx = tg.x - sx, dy = tg.y - sy, dz = tg.z - sz, T = clamp(Math.hypot(dx, dz) / 13, 0.3, 1.1);
+  const dx = tg.x - sx, dy = tg.y - sy, dz = tg.z - sz, T = flightTime(dx, dz);
   return new THREE.Vector3(dx / T, (dy - 0.5 * GRAV * T * T) / T, dz / T);
 }
 function throwStart() { return new THREE.Vector3(P.x + Math.sin(P.heading) * 0.3, P.y + P.h * 0.9, P.z + Math.cos(P.heading) * 0.3); }
 function throwBall(type = S.ballSel, tg = aimTarget()) {
-  if (P.ko > 0) return false;
+  if (P.ko > 0 || P.busy) return false;
   if ((S.inv[type] || 0) <= 0) {
     const other = BALL_ORDER.find(b => (S.inv[b] || 0) > 0);
     if (other && type === S.ballSel) { S.ballSel = other; type = other; }
     else { toast(`No balls! Craft Tennis Balls at the workbench (E).`, 'bad'); return false; }
   }
   S.inv[type]--;
-  P.heading = Math.atan2(tg.x - P.x, tg.z - P.z);
+  P.heading = aiming ? viewHeading() : Math.atan2(tg.x - P.x, tg.z - P.z);
   const s = throwStart(), m = new THREE.Mesh(ballGeo(type), VC);
   m.castShadow = true;
   scene.add(m);
@@ -1589,6 +1649,7 @@ function startCapture(b, a) {
   if (forceCapture !== null) k = forceCapture ? 3 : 0;
   Object.assign(b, { state: 'cap', a, ok: k === 3, wobbles: k === 3 ? 3 : Math.min(3, k + 1), t: 0, phase: 'suck', p0: b.p.clone(), chance: p, last: -1 });
   a.capturing = true; a.vx = a.vz = 0;
+  if (P.target === a) P.target = null;
   if (a.act) { a.act.hz.cancel = true; a.act = null; }
   a.dash = null;
   burst(b.p.x, b.p.y, b.p.z, 0xffffff, 16, 3, 0.07, 0.5);
@@ -1624,11 +1685,11 @@ function captureSuccess(b, a) {
   inc(S.stats.caught, a.sp); S.stats.captures++;
   if (a.boss) S.boss[a.sp] = 'caught';
   else respawnQueue.push({ sp: a.sp, t: 40 });
-  gainXP(a.boss ? 200 : 10 + 6 * a.lvl);
+  gainXP(a.boss ? 200 : 10 + 6 * a.lvl, { celebrate: false });
   const p = addPal(a.sp, a.lvl);
   const where = p.role === 'party' ? 'joined your party!' : p.role === 'base' ? 'moved into the kennel.' : 'is napping in the toy box (Tab to swap).';
   toast(`Gotcha! ${a.def.name} (Lv ${a.lvl}) ${where}`, 'big');
-  P.anim.trigger('Celebrate', { mask: Math.hypot(P.vx, P.vz) > 0.5 ? 'upper' : 'full' });
+  if (P.ko <= 0 && !P.busy) P.anim.trigger('Celebrate', { mask: 'upper' });
   if (a.sp === 'elephant') later(2.5, win);
 }
 function captureFail(b, a) {
@@ -1644,12 +1705,13 @@ function updateBalls(dt, t) {
   for (let i = balls.length - 1; i >= 0; i--) {
     const b = balls[i];
     if (b.state === 'fly') {
-      b.v.y += GRAV * dt;
       b.p.addScaledVector(b.v, dt);
+      b.p.y += 0.5 * GRAV * dt * dt;
+      b.v.y += GRAV * dt;
       b.m.rotation.x += dt * 14;
       for (const a of animals) {
         if (a.team !== 'wild' || a.capturing || !a.active) continue;
-        const dx = b.p.x - a.x, dz = b.p.z - a.z, dy = b.p.y - (a.y + a.cy), rr = a.r + 0.25;
+        const dx = b.p.x - a.x, dz = b.p.z - a.z, dy = b.p.y - (a.y + captureHeight(a)), rr = a.r + 0.25;
         if (dx * dx + dz * dz < rr * rr && Math.abs(dy) < a.cy + rr) { startCapture(b, a); break; }
       }
       if (b.state !== 'fly') { b.m.position.copy(b.p); continue; }
@@ -1674,13 +1736,14 @@ const arcDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 4), b
 arcDots.frustumCulled = false; arcDots.visible = false; scene.add(arcDots);
 const aimRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 32).rotateX(-Math.PI / 2), tmat(0xffffff, 0.8));
 aimRing.visible = false; scene.add(aimRing);
-let aimInfo = null;
+let aimedAnimal = null;
 function updateAim() {
   arcDots.visible = aimRing.visible = aiming && P.ko <= 0;
-  $('crosshair').hidden = !aiming;
-  if (!aiming || P.ko > 0) { $('aimInfo').hidden = true; aimInfo = null; return; }
+  $('crosshair').hidden = !(aiming || (placing && pointerLocked()));
+  if (!aiming || P.ko > 0) { $('aimInfo').hidden = true; aimedAnimal = null; return; }
   const tg = aimTarget(), s = throwStart(), v = launchVel(s.x, s.y, s.z, tg);
-  const T = clamp(Math.hypot(tg.x - s.x, tg.z - s.z) / 13, 0.3, 1.1);
+  aimedAnimal = tg.a;
+  const T = flightTime(tg.x - s.x, tg.z - s.z);
   for (let i = 0; i < 26; i++) {
     const k = (i / 25) * T;
     _pm.makeTranslation(s.x + v.x * k, s.y + v.y * k + 0.5 * GRAV * k * k, s.z + v.z * k);
@@ -1690,11 +1753,9 @@ function updateAim() {
   aimRing.position.set(tg.x, heightAt(tg.x, tg.z) + 0.06, tg.z);
   aimRing.scale.setScalar(tg.a ? Math.max(1, tg.a.r * 2.4) : 1);
   aimRing.material.color.set(tg.a ? 0xffe36b : 0xffffff);
-  P.heading += angDiff(P.heading, Math.atan2(tg.x - P.x, tg.z - P.z)) * 0.3;
-  aimInfo = tg;
   const el = $('aimInfo'), bt = S.ballSel;
   if (tg.a) {
-    const sc = toScreen(tg.x, tg.y + tg.a.top - tg.a.cy + 0.3, tg.z);
+    const sc = toScreen(tg.a.x, tg.a.y + tg.a.top + 0.3, tg.a.z);
     el.hidden = !sc;
     if (sc) { el.style.left = sc.x + 'px'; el.style.top = sc.y + 'px'; }
     const pc = Math.round(catchChance(tg.a, bt) * 100);
@@ -1906,6 +1967,12 @@ function startPlacing(t) {
 }
 function cancelPlacing() { if (placing) { scene.remove(placing.ghost); placing = null; } }
 function placeSpot() {
+  const locked = pointerLocked();
+  if (locked || mouse.x !== null) {
+    const ray = locked ? viewRay() : viewRay(2 * mouse.x / innerWidth - 1, 1 - 2 * mouse.y / innerHeight);
+    const { point, hit } = terrainSight(ray, 9);
+    if (hit && dxz(point, P) >= 1.2 && dxz(point, P) <= 9) return { x: Math.round(point.x), z: Math.round(point.z) };
+  }
   const b = BUILDS[placing.t], d = 1.6 + b.r;
   return { x: Math.round(P.x + Math.sin(P.heading) * d), z: Math.round(P.z + Math.cos(P.heading) * d) };
 }
@@ -1929,6 +1996,7 @@ function updatePlacing(t) {
 }
 function confirmPlace() {
   if (!placing) return;
+  updatePlacing(simT);
   if (placing.bad) { toast(placing.bad, 'bad'); return; }
   if (!canAfford(BUILDS[placing.t].cost)) { toast('Not enough materials.', 'bad'); cancelPlacing(); return; }
   const t = placing.t;
@@ -1991,7 +2059,7 @@ function craft(id, times = 1) {
 // =====================================================================================
 const timers = [];
 const later = (s, fn) => timers.push({ t: s, fn });
-function gainXP(n) {
+function gainXP(n, { celebrate = true } = {}) {
   if (!P.name) return;
   P.xp += Math.round(n);
   while (P.xp >= xpFor(P.lvl)) {
@@ -2001,7 +2069,7 @@ function gainXP(n) {
     toast(`Level up! ${P.name} is level ${P.lvl}` + (unlocked.length ? ` · New: ${unlocked.join(', ')}` : ''), 'big');
     sfx('level');
     burst(P.x, P.y + 0.8, P.z, [0xffe36b, 0x4fa8ff, 0xffffff], 30, 3.5, 0.08, 1);
-    if (P.anim && !P.busy) P.anim.trigger('Celebrate', { mask: Math.hypot(P.vx, P.vz) > 0.5 ? 'upper' : 'full' });
+    if (celebrate && P.anim && P.ko <= 0 && !P.busy) P.anim.trigger('Celebrate', { mask: 'upper' });
     for (const p of partyPals()) { p.lvl++; const r = p.hp / p.maxHp; p.maxHp = palMaxHp(p.sp, p.lvl); p.hp = Math.round(p.maxHp * r); if (p.ent) { p.ent.lvl = p.lvl; p.ent.maxHp = p.maxHp; p.ent.hp = p.hp; } }
   }
   hudDirty = true;
@@ -2174,14 +2242,16 @@ function updatePlayer(dt) {
   let mx = fx * f + rx * s, mz = fz * f + rz * s;
   const ml = Math.hypot(mx, mz);
   if (ml > 0) { mx /= ml; mz /= ml; }
+  if (aiming && !canAim()) cancelAim();
   const run = keys.has('shift') && !aiming;
   let sp = (run ? d.run : d.walk) * (1 + 0.015 * (P.lvl - 1)) * (P.slow > 0 ? 0.55 : 1) * (aiming ? 0.55 : 1);
   if (P.override) { mx = P.override.x; mz = P.override.z; sp = P.override.run ? d.run : d.walk; }
   const acc = d.accel * (P.air ? 0.4 : 1);
   const k = Math.min(1, dt * acc);
   P.vx += (mx * sp - P.vx) * k; P.vz += (mz * sp - P.vz) * k;
-  if (ml > 0 && !aiming) P.heading += angDiff(P.heading, Math.atan2(mx, mz)) * Math.min(1, dt * (P.name === 'Flynn' ? 6 : 12));
-  else if (!aiming && Math.hypot(P.vx, P.vz) > 0.6) P.heading += angDiff(P.heading, Math.atan2(P.vx, P.vz)) * Math.min(1, dt * 6);
+  if (aiming) P.heading += angDiff(P.heading, viewHeading()) * Math.min(1, dt * 18);
+  else if (ml > 0) P.heading += angDiff(P.heading, Math.atan2(mx, mz)) * Math.min(1, dt * (P.name === 'Flynn' ? 6 : 12));
+  else if (Math.hypot(P.vx, P.vz) > 0.6) P.heading += angDiff(P.heading, Math.atan2(P.vx, P.vz)) * Math.min(1, dt * 6);
   const ox = P.x, oz = P.z;
   P.x += P.vx * dt; P.z += P.vz * dt;
   collide(P, P.r, ox, oz);
@@ -2207,7 +2277,7 @@ function updatePlayer(dt) {
   const turn = angDiff(P.prevHeading ?? P.heading, P.heading) / Math.max(dt, 1e-3);
   P.prevHeading = P.heading;
   P.anim.setLean(clamp(-turn * speed / 9, -1, 1));
-  const look = P.target && !P.target.removed && dxz(P.target, P) < 8 ? P.target : null;
+  const look = !aiming && P.target && !P.target.removed && !P.target.capturing && dxz(P.target, P) < 8 ? P.target : null;
   P.anim.lookAt(look ? _p4.set(look.x, look.y + look.cy, look.z) : null, 0.8);
   P.lungeT = Math.max(0, P.lungeT - dt);
   P.lunge.position.z = Math.sin(P.lungeT / 0.2 * Math.PI) * 0.22 * SIZE[P.name];
@@ -2243,7 +2313,7 @@ const QUESTS = [
     target: () => nearestOf(nodes.filter(n => n.avail && ((S.stats.gathered.stone || 0) < 4 ? n.type === 'stones' : n.type === 'fiber'))) },
   { title: 'Build a workbench', text: 'Press B, pick the Workbench, walk to a nice spot near home and press E to build it.', goal: () => [B('workbench'), 1], target: () => BASE },
   { title: 'Tennis time', text: 'Press E at the workbench and craft 4 Tennis Balls.', goal: () => [Math.min(S.stats.crafted.tennis || 0, 4), 4], target: () => structuresOf('workbench')[0] },
-  { title: 'Catch a squirrel', text: 'Find a squirrel, bite it (J or click) to tire it out, then hold R to aim and let go to throw a ball.', goal: () => [Math.min(C('squirrel'), 1), 1],
+  { title: 'Catch a squirrel', text: 'Tire a squirrel out with J or left click. Hold right mouse or R to aim, then release or left click to throw.', goal: () => [Math.min(C('squirrel'), 1), 1],
     target: () => nearestOf(animals.filter(a => a.sp === 'squirrel' && a.team === 'wild')) },
   { title: 'Home comforts', text: 'Build a Campfire (heals you) and a Dog Bed (nap to save; you wake up there).', goal: () => [B('campfire') + B('bed'), 2], target: () => BASE },
   { title: 'Backyard buddies', text: 'Catch 2 more backyard critters: squirrels, rabbits, opossums or raccoons.', goal: () => [Math.min(C('rabbit') + C('opossum') + C('raccoon') + Math.max(0, C('squirrel') - 1), 2), 2],
@@ -2321,7 +2391,7 @@ const labelPool = [];
 function updateLabels() {
   const list = [];
   for (const a of animals) {
-    if (!a.active || !a.g.visible || a.capturing) continue;
+    if (!a.active || !a.g.visible || a.capturing || a === aimedAnimal) continue;
     const d = dxz(a, P);
     if (d < (a.boss ? 30 : 16)) list.push([d, a]);
   }
@@ -2386,7 +2456,7 @@ function updateHUD() {
   const key = BALL_ORDER.map(k => S.inv[k] || 0).join() + S.ballSel + (S.inv.biscuit || 0) + (S.inv.berry || 0) + Math.ceil(cdQ) + P.name;
   if (key !== hotKey) {
     hotKey = key;
-    $('hotbar').innerHTML = BALL_ORDER.map(k => `<div class="slot${S.ballSel === k ? ' sel' : ''}${S.inv[k] ? '' : ' off'}" title="${BALLS[k].name}"><span class="k">${k === S.ballSel ? 'R' : ''}</span>${icon(k)}<span class="n">${S.inv[k] || 0}</span></div>`).join('')
+    $('hotbar').innerHTML = BALL_ORDER.map(k => `<div class="slot${S.ballSel === k ? ' sel' : ''}${S.inv[k] ? '' : ' off'}" title="${BALLS[k].name}"><span class="k">${k === S.ballSel ? 'R / RMB' : ''}</span>${icon(k)}<span class="n">${S.inv[k] || 0}</span></div>`).join('')
       + `<div class="slot${(S.inv.biscuit || S.inv.berry) ? '' : ' off'}" title="Snack"><span class="k">F</span><span class="big">${S.inv.biscuit ? '🍪' : '🫐'}</span><span class="n">${S.inv.biscuit || S.inv.berry || 0}</span></div>`
       + `<div class="slot" title="${dogDef().special}"><span class="k">Q</span><span class="big">${{ Flynn: '😢', Gus: '💦', Winnie: '😒' }[P.name]}</span>${cdQ > 0 ? `<span class="cdv">${Math.ceil(cdQ)}</span>` : ''}</div>`;
   }
@@ -2479,7 +2549,7 @@ function updateQuestArrow(t) {
 // ---- menus
 function anyModal() { return ['help', 'menu', 'craft', 'build', 'win'].some(id => !$(id).hidden); }
 function closeModals() { for (const id of ['help', 'menu', 'craft', 'build']) $(id).hidden = true; if (!S.won || $('win').hidden) paused = false; }
-function openModal(id) { closeModals(); cancelPlacing(); aiming = false; $(id).hidden = false; paused = true; keys.clear(); }
+function openModal(id) { closeModals(); cancelPlacing(); $(id).hidden = false; paused = true; clearInput(); unlockPointer(); }
 function openMenu() { renderMenu(); openModal('menu'); }
 function renderMenu() {
   const inv = Object.keys(ITEMS).filter(k => S.inv[k] > 0);
@@ -2491,7 +2561,7 @@ function renderMenu() {
     const d = SPECIES[p.sp];
     return `<div class="card"><span class="ic">${d.icon}</span><div class="info"><b>${d.name}</b> Lv ${p.lvl}<br><span class="hint">Move: ${d.move} · Work: ${d.work}</span><div class="bar"><span style="width:${clamp(p.hp / p.maxHp * 100, 0, 100)}%"></span></div></div>
       <div class="seg">${['party', 'base', 'rest'].map(r => `<button data-pal="${p.id}" data-role="${r}" class="${p.role === r ? 'on' : ''}">${{ party: 'Follow', base: 'Base', rest: 'Rest' }[r]}</button>`).join('')}</div></div>`;
-  }).join('') : '<p class="hint">No pals yet. Tire out an animal, then hold R and throw a ball at it!</p>';
+  }).join('') : '<p class="hint">No pals yet. Tire out an animal, then aim with right mouse or R and throw a ball!</p>';
 }
 $('roster').addEventListener('click', e => {
   const b = e.target.closest('button[data-pal]');
@@ -2520,11 +2590,12 @@ function renderBuild() {
 }
 $('builds').addEventListener('click', e => { const b = e.target.closest('button[data-build]'); if (b) startPlacing(b.dataset.build); });
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeModals));
-$('keepPlaying').addEventListener('click', () => { $('win').hidden = true; paused = false; });
+function closeWin() { $('win').hidden = true; paused = false; }
+$('keepPlaying').addEventListener('click', closeWin);
 function win() {
   S.won = true;
   $('winText').innerHTML = `${P.name} and the pack did it in ${Math.round(S.playT / 60)} minutes!<br>Level ${P.lvl} · ${S.pals.length} pals · ${S.stats.captures} catches · ${S.structures.length} things built.<br><br>Merry Christmas from Flynn, Gus and Winnie! 🎄`;
-  $('win').hidden = false; paused = true;
+  openModal('win');
   save(true);
 }
 
@@ -2626,7 +2697,6 @@ function simulate(dt) {
   updateBalls(dt, simT);
   updateParticles(dt);
   updateNPCs(dt, simT);
-  updatePlacing(simT);
   upkeep(dt, simT);
   questT -= dt;
   if (questT <= 0) { questT = 0.3; checkQuests(); }
@@ -2636,6 +2706,7 @@ function simulate(dt) {
 let hudT = 0, mapT = 0, fpsN = 0, fpsT = 0, fps = 60;
 function frameUI(dt) {
   updateCamera(dt);
+  if (!paused) updatePlacing(simT);
   updateAim();
   updateQuestArrow(simT);
   updateFloats(dt);
@@ -2674,13 +2745,81 @@ renderer.setAnimationLoop(() => {
 // =====================================================================================
 // Input
 // =====================================================================================
+const cv = renderer.domElement;
+const pointerLocked = () => document.pointerLockElement === cv;
+const canUseControls = () => S.mode === 'play' && !paused;
+const canAim = () => canUseControls() && !placing && P.ko <= 0 && !P.busy;
+let lockPending = false, lockWanted = false, lockFailed = false, wasLocked = false;
+function pointerLockFailed() {
+  if (!lockPending) return;
+  lockPending = lockWanted = false;
+  lockFailed = true;
+}
+function lockPointer() {
+  if (!cv.requestPointerLock || lockFailed) return false;
+  if (lockPending) return true;
+  lockPending = lockWanted = true;
+  try {
+    cv.requestPointerLock()?.catch(pointerLockFailed);
+    return true;
+  } catch {
+    pointerLockFailed();
+    return false;
+  }
+}
+function unlockPointer() {
+  lockWanted = false;
+  if (pointerLocked()) document.exitPointerLock();
+}
+document.addEventListener('pointerlockerror', pointerLockFailed);
+document.addEventListener('pointerlockchange', () => {
+  const locked = pointerLocked();
+  lockPending = false;
+  if (locked && (!lockWanted || !canUseControls())) unlockPointer();
+  if (wasLocked && !locked) {
+    if (lockWanted) cancelPlacing(); // Esc may be handled by the browser without a key event.
+    lockWanted = false;
+    clearInput();
+    mouse.x = mouse.y = null;
+  }
+  wasLocked = locked;
+});
+function beginAim(input) {
+  if (!canAim()) return;
+  aimInputs.add(input);
+  aiming = true;
+}
+function cancelAim() {
+  aimInputs.clear();
+  aiming = false;
+}
+function fireAim() {
+  if (aiming && canAim()) throwBall();
+  cancelAim();
+}
+function releaseAim(input) {
+  if (aimInputs.delete(input) && !aimInputs.size) fireAim();
+}
+function clearInput() {
+  keys.clear();
+  cancelAim();
+  mouse.button = null;
+}
 addEventListener('keydown', e => {
   initAudio();
   const k = e.key.toLowerCase();
   if (k === 'tab') e.preventDefault();
   if (S.mode === 'title') { if (['1', '2', '3'].includes(k)) newGame(DOG_ORDER[+k - 1]); return; }
   if (S.mode !== 'play') return;
-  if (k === 'escape') { if (placing) cancelPlacing(); else if (aiming) aiming = false; else closeModals(); return; }
+  if (k === 'escape') {
+    clearInput();
+    unlockPointer();
+    if (!$('win').hidden) closeWin();
+    else if (placing) cancelPlacing();
+    else closeModals();
+    return;
+  }
+  if (!$('win').hidden) return;
   if ((k === 'tab' || k === 'i') && !e.repeat) { if (!$('menu').hidden) closeModals(); else openMenu(); return; }
   if (k === 'h' && !e.repeat) { if (!$('help').hidden) closeModals(); else openModal('help'); return; }
   if (k === 'b' && !e.repeat) { if (placing) { cancelPlacing(); return; } if (!$('build').hidden) closeModals(); else openBuild(); return; }
@@ -2696,16 +2835,15 @@ addEventListener('keydown', e => {
   else if (k === 'f') eat();
   else if (k === 'm') { muted = !muted; toast(muted ? 'Sound off' : 'Sound on'); }
   else if (k === 'c') cycleBall();
-  else if (k === 'r') { if (placing) placing.rot = (placing.rot + 1) % 4; else if (P.ko <= 0 && !P.busy) aiming = true; }
+  else if (k === 'r') { if (placing) placing.rot = (placing.rot + 1) % 4; else beginAim('key'); }
   else if (['1', '2', '3'].includes(k)) commandPal(+k - 1);
 });
 addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
   keys.delete(k);
-  if (k === 'shift') keys.delete('shift');
-  if (k === 'r' && aiming && S.mode === 'play' && !paused) { aiming = false; throwBall(S.ballSel, aimInfo || aimTarget()); }
+  if (k === 'r') releaseAim('key');
 });
-addEventListener('blur', () => { keys.clear(); aiming = false; });
+addEventListener('blur', () => { clearInput(); unlockPointer(); });
 function cycleBall(dir = 1) {
   const have = BALL_ORDER.filter(b => (S.inv[b] || 0) > 0);
   const list = have.length ? have : BALL_ORDER;
@@ -2713,28 +2851,36 @@ function cycleBall(dir = 1) {
   S.ballSel = list[(i + dir + list.length) % list.length];
   hudDirty = true;
 }
-const cv = renderer.domElement;
 cv.addEventListener('contextmenu', e => e.preventDefault());
-cv.addEventListener('mousedown', e => { initAudio(); Object.assign(mouse, { down: true, btn: e.button, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, drag: false }); });
+cv.addEventListener('mousedown', e => {
+  if (!canUseControls() || (e.button !== 0 && e.button !== 2)) return;
+  initAudio();
+  if (e.button === 2) beginAim('mouse');
+  Object.assign(mouse, { button: e.button, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, drag: false });
+});
 addEventListener('mousemove', e => {
-  if (!mouse.down || S.mode !== 'play') return;
+  if (!canUseControls()) return;
+  if (pointerLocked()) { lookBy(-e.movementX * 0.003, e.movementY * 0.0025); return; }
+  if (mouse.button === null && e.target !== cv) return;
   const dx = e.clientX - mouse.x, dy = e.clientY - mouse.y;
   mouse.x = e.clientX; mouse.y = e.clientY;
-  if (Math.hypot(e.clientX - mouse.sx, e.clientY - mouse.sy) > 6) mouse.drag = true;
-  if (mouse.drag) { CAM.yaw -= dx * 0.006; CAM.pitch = clamp(CAM.pitch + dy * 0.004, 0.08, 1.25); }
+  if (mouse.button === null) return;
+  if (Math.hypot(mouse.x - mouse.sx, mouse.y - mouse.sy) > 6) mouse.drag = true;
+  if (mouse.drag) lookBy(-dx * 0.006, dy * 0.004);
 });
 addEventListener('mouseup', e => {
-  if (!mouse.down) return;
-  mouse.down = false;
-  if (S.mode !== 'play' || paused || mouse.drag || e.target !== cv) return;
-  if (e.button !== 0) return;
-  if (aiming) { aiming = false; throwBall(S.ballSel, aimInfo || aimTarget()); }
+  const pressedHere = mouse.button === e.button;
+  if (pressedHere) mouse.button = null;
+  if (e.button === 2) { releaseAim('mouse'); return; }
+  if (e.button !== 0 || !pressedHere || !canUseControls() || mouse.drag || e.target !== cv) return;
+  if (aiming) fireAim();
+  else if (!pointerLocked() && e.isTrusted && lockPointer()) return;
   else if (placing) confirmPlace();
   else bite();
 });
 cv.addEventListener('wheel', e => {
   e.preventDefault();
-  if (S.mode !== 'play') return;
+  if (!canUseControls()) return;
   if (aiming) cycleBall(e.deltaY > 0 ? 1 : -1);
   else CAM.want = clamp(CAM.want + e.deltaY * 0.006, 3, 14);
 }, { passive: false });
@@ -2816,7 +2962,8 @@ function startGame(name, data) {
   populate();
   syncPals();
   for (const p of S.pals) if (p.ent && p.hp > 0) p.ent.hp = p.hp;
-  CAM.yaw = 0; CAM.pitch = 0.38; CAM.t.set(P.x, P.y + 0.6, P.z);
+  clearInput();
+  CAM.yaw = 0; CAM.pitch = 0.38; CAM.aim = 0; CAM.t.set(P.x, P.y + 0.6, P.z);
   S.mode = 'play'; paused = false;
   $('title').hidden = true; $('hud').hidden = false;
   hudDirty = true; hotKey = '';
@@ -2873,7 +3020,7 @@ if (VERIFY) {
     bite() { P.biteCd = 0; bite(); return P.target?.id ?? null; },
     special() { P.specialCd = 0; useSpecial(); return dogDef().special; },
     command(i) { const p = partyPals()[i]; if (p?.ent) p.ent.scd = 0; commandPal(i); },
-    throwAt(id, type = S.ballSel) { const a = findA(id); if (!a) return false; this.face(a.id); return throwBall(type, { x: a.x, y: a.y + a.cy, z: a.z, a }); },
+    throwAt(id, type = S.ballSel) { const a = findA(id); if (!a) return false; this.face(a.id); return throwBall(type, leadTarget(a)); },
     catchChance(id, type = S.ballSel) { const a = findA(id); return a ? catchChance(a, type) : null; },
     forceCapture(v) { forceCapture = v; },
     gather(type) { const n = nearestOf(nodes.filter(n => n.avail && (!type || n.type === type))); if (!n) return false; P.x = n.x + 0.9; P.z = n.z; P.y = heightAt(P.x, P.z); startGather(n); return n.type; },
@@ -2887,7 +3034,17 @@ if (VERIFY) {
     hurtPlayer(n) { hurtPlayer(n, null, 0); return P.hp; },
     setTime(t) { S.time = t; updateDay(0); },
     camera(yaw, pitch, dist) { if (yaw != null) CAM.yaw = yaw; if (pitch != null) CAM.pitch = pitch; if (dist != null) CAM.want = CAM.dist = dist; },
-    aim(on) { aiming = on; },
+    aimProbe() { const t = aimTarget(); return { x: +t.x.toFixed(1), z: +t.z.toFixed(1), a: t.a?.id ?? null, list: animals.filter(a => a.team === "wild" && dxz(a, P) < 24).map(a => { const sc = toScreen(a.x, a.y + captureHeight(a), a.z); return { id: a.id, active: a.active, vis: a.g.visible, d: +dxz(a, P).toFixed(1), px: sc ? Math.round(Math.hypot(sc.x - innerWidth / 2, sc.y - innerHeight / 2)) : null }; }) }; },
+    aim(on) { if (on) beginAim('verify'); else cancelAim(); },
+    view(id) {
+      const a = findA(id), t = aiming ? aimTarget() : null;
+      return { yaw: CAM.yaw, pitch: CAM.pitch, distance: CAM.dist, aiming, locked: pointerLocked(),
+        camera: camera.position.toArray(), direction: viewRay().direction.toArray(),
+        target: t && { x: t.x, y: t.y, z: t.z, animal: t.a?.id },
+        animal: a && toScreen(a.x, a.y + captureHeight(a), a.z),
+        placing: placing && { x: placing.x, z: placing.z, bad: placing.bad },
+        balls: balls.map(b => ({ state: b.state, phase: b.phase, animal: b.a?.id, position: b.p.toArray() })) };
+    },
     hideUI(h) { $('hud').style.visibility = h ? 'hidden' : ''; },
     save() { save(true); return !!loadSave(); },
     animals: () => animals.map(a => ({ id: a.id, sp: a.sp, team: a.team, lvl: a.lvl, x: +a.x.toFixed(1), z: +a.z.toFixed(1), state: a.state })),
