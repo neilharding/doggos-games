@@ -31,6 +31,11 @@
   #quest div { font-size: 13px; line-height: 1.3; }
   #qProg { margin-top: 5px; font-weight: 800; color: #3f7d3a; }
   #quest.done { animation: pop .6s; }
+  #discovery { position: absolute; left: 50%; top: 28%; transform: translateX(-50%); max-width: 90vw; padding: 14px 38px; text-align: center; opacity: 0; }
+  #discovery.show { animation: discover 3.4s ease both; }
+  #discoveryName { display: block; margin: 2px 0; font: 700 clamp(24px, 4vw, 36px)/1.15 Georgia, serif; }
+  #discovery small { font-size: 12px; font-weight: 750; }
+  @keyframes discover { 12%, 83% { opacity: 1; } }
   @keyframes pop { 30% { transform: scale(1.06); background: #e6ffd8; } }
   #mapWrap { position: absolute; right: 14px; top: 14px; padding: 6px; text-align: center; }
   #minimap { width: 170px; height: 170px; border-radius: 50%; border: 2px solid var(--ink); display: block; background: #8fcf6a; }
@@ -112,6 +117,19 @@
   .act:disabled { background: #c9bba6; cursor: default; }
   .act.sec { background: #fff; color: var(--ink); }
   .close { float: right; }
+  #questLog .sheet { width: min(800px, 94vw); }
+  #questLog h2 { font: 700 30px/1.15 Georgia, serif; }
+  #questLog .cols { grid-template-columns: 1fr 1fr; }
+  #questLog .card { flex-wrap: wrap; align-items: flex-start; }
+  #questLog .info { min-width: 134px; }
+  #questLog .info p { margin: 4px 0; }
+  #questLog .quest-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+  #questLog .quest-actions button, #collars button { padding: 4px 8px; font-size: 12px; }
+  #questLog .tracked { border-color: var(--acc); }
+  #questLog .tracked-label { color: var(--acc); font-size: 11px; font-weight: 800; }
+  #collars { display: flex; flex-wrap: wrap; gap: 6px; }
+  .collar-swatch { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 50%; }
+  @media (max-width: 600px) { #questLog .cols { grid-template-columns: 1fr; gap: 0; } }
   #title { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 22px 16px; z-index: 6;
     background: linear-gradient(#ffffff00 55%, #2a1d1640); }
   #title h1 { margin: 0; font-size: clamp(44px, 8vw, 88px); line-height: .95; color: #fff; letter-spacing: .01em;
@@ -167,6 +185,7 @@
     <div id="status"></div>
   </div>
   <div id="quest" class="panel"><small id="qGiver"></small><b id="qTitle"></b><div id="qText"></div><div id="qProg"></div></div>
+  <div id="discovery" class="panel" aria-live="polite"><small>Biome discovered</small><b id="discoveryName"></b><small id="discoveryLevels"></small></div>
   <div id="mapWrap" class="panel"><canvas id="minimap" width="170" height="170"></canvas><div id="clock"></div><div id="regionName"></div></div>
   <div id="boss" hidden><div id="bossName"></div><div class="bar"><span id="bossFill"></span></div><div id="bossNote"></div></div>
   <div id="party"></div>
@@ -175,7 +194,7 @@
   <div id="toasts"></div>
   <div id="aimInfo" class="panel" hidden></div>
   <div id="crosshair" hidden></div>
-  <div id="helpHint" class="panel"><kbd>H</kbd> help · <kbd>Tab</kbd> pack · <kbd>B</kbd> build</div>
+  <div id="helpHint" class="panel"><kbd>H</kbd> help · <kbd>L</kbd> quests · <kbd>Tab</kbd> pack · <kbd>B</kbd> build</div>
   <div id="labels"></div>
 </div>
 <div id="help" class="modal" hidden><div class="sheet panel">
@@ -192,6 +211,7 @@
     <li><kbd>F</kbd> eat a snack</li>
     <li><kbd>B</kbd> build menu (<kbd>R</kbd> rotates, <kbd>E</kbd>/click places)</li>
     <li><kbd>Tab</kbd> or <kbd>I</kbd>: bag and pack</li>
+    <li><kbd>L</kbd> quest log and jobs from the dogs at base</li>
     <li><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> tell a follower to use its move</li>
     <li>Click the game to lock the pointer, then move the mouse to look. You can also drag or use the arrow keys. The wheel zooms.</li>
     <li><kbd>M</kbd> mute · <kbd>Esc</kbd> release the pointer or close menus</li>
@@ -205,7 +225,17 @@
   <div class="cols">
     <section><h3>Bag</h3><div id="invGrid" class="grid"></div><h3>Base stash</h3><div id="stashGrid" class="grid"></div><p class="hint">Base workers drop what they find here. Press <kbd>E</kbd> at the chest or kennel to collect it.</p></section>
     <section><h3>Your pack <span id="rosterCount" class="hint"></span></h3><div id="roster"></div>
-      <p class="hint">Follow: up to 3 pals travel and fight with you. Base: pals work at your kennels (3 per kennel). Rest: they nap in the toy box.</p></section>
+      <div id="collectionRewards" hidden><h3>Biome badges and collars</h3><p id="biomeBadges" class="hint"></p><div id="collars"></div></div>
+      <p class="hint">Follow: up to 3 pals travel and fight with you. Base: pals work at your kennels (3 per kennel). Rest: they nap in the toy box.</p>
+      <details><summary>Field guide <span id="dexCount" class="hint"></span></summary><div id="packDex"></div></details></section>
+  </div>
+</div></div>
+<div id="questLog" class="modal" role="dialog" aria-modal="true" aria-labelledby="questLogTitle" hidden><div class="sheet panel">
+  <button class="act sec close" data-close>Close</button>
+  <h2 id="questLogTitle">Quest log</h2>
+  <div class="cols">
+    <section><h3>Main story</h3><div id="mainQuestCard"></div><h3>Active side quests <span id="sideQuestCount" class="hint"></span></h3><div id="activeQuestCards"></div></section>
+    <section><h3>Available at base <span id="sideQuestDay" class="hint"></span></h3><div id="offerQuestCards"></div></section>
   </div>
 </div></div>
 <div id="craft" class="modal" hidden><div class="sheet panel" style="width:min(560px,94vw)">
@@ -217,7 +247,7 @@
   <h2>Build</h2><p class="hint">Choose a building and aim the ghost with the crosshair or cursor. Press <kbd>E</kbd> or left click to place it. <kbd>R</kbd> rotates, <kbd>Esc</kbd> cancels.</p><div id="builds"></div>
 </div></div>
 <div id="win" class="modal" hidden><div class="sheet panel" style="width:min(560px,94vw)">
-  <h2 style="font-size:34px">🐘 The Great Elephant joined the pack!</h2>
+  <h2 id="winTitle" style="font-size:34px"></h2>
   <p id="winText"></p>
   <button class="act" id="keepPlaying">Keep playing</button>
 </div></div>
@@ -334,7 +364,7 @@ function makeLandscapeTexture() {
   }
   const texture = new THREE.DataTexture(data, size, size);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(39, 39);
+  texture.repeat.set(58.5, 58.5);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
@@ -348,11 +378,12 @@ const skyNight = [new THREE.Color(0x53617a), new THREE.Color(0x23304c)];
 const skyUniforms = {
   horizon: { value: skyDay[0].clone() }, zenith: { value: skyDay[1].clone() },
   lightDirection: { value: new THREE.Vector3() }, warmGlow: { value: 0 }, lightLevel: { value: 1 },
-  cloudMap: { value: landscapeTexture },
+  cloudMap: { value: landscapeTexture }, aurora: { value: 0 }, skyTime: { value: 0 },
 };
 function makeLandscapeSky() {
-  const material = new THREE.ShaderMaterial({
+  const material = noLine(new THREE.ShaderMaterial({
     uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, toneMapped: false,
+    transparent: CLASSIC_LOOK, defines: CLASSIC_LOOK ? { AURORA_ONLY: 1 } : {},
     vertexShader: /* glsl */`
       varying vec3 skyDirection;
       void main() {
@@ -363,10 +394,34 @@ function makeLandscapeSky() {
     fragmentShader: /* glsl */`
       varying vec3 skyDirection;
       uniform vec3 horizon, zenith, lightDirection;
-      uniform float warmGlow, lightLevel;
+      uniform float warmGlow, lightLevel, aurora, skyTime;
       uniform sampler2D cloudMap;
+      vec3 polarLights(vec3 d) {
+        // Soft curtains: a wavy lower hem, fine rays at several unrelated frequencies with low contrast,
+        // and a long exponential fade upwards so no band has a hard top or regular stripes.
+        float a = atan(d.x, -d.z);
+        float t = skyTime * 0.21;
+        float low = 0.23 + 0.06 * sin(a * 3.1 + t) + 0.035 * sin(a * 7.3 - t * 0.71) + 0.015 * sin(a * 17.0 + t * 1.3);
+        float height = d.y - low;
+        float rays = 0.5 * sin(a * 41.0 + sin(a * 4.0 + t * 0.5) * 2.4 + t * 0.8)
+          + 0.3 * sin(a * 67.0 - t * 0.55 + sin(a * 9.0) * 1.3) + 0.2 * sin(a * 113.0 + t * 1.1);
+        float ribs = 0.68 + 0.4 * rays * smoothstep(0.0, 0.08, height + 0.02);
+        float hem = smoothstep(-0.035, 0.03, height);
+        float veil = hem * exp(-max(height, 0.0) * 7.5);
+        float folds = 0.35 + 0.65 * smoothstep(-0.6, 0.9, sin(a * 2.3 + t * 0.4) + 0.5 * sin(a * 5.7 - t * 0.3));
+        float upper = d.y - low - 0.12 - 0.04 * sin(a * 4.0 - t);
+        float farVeil = smoothstep(-0.05, 0.05, upper) * exp(-max(upper, 0.0) * 9.0);
+        vec3 green = mix(vec3(0.06, 0.72, 0.44), vec3(0.26, 0.16, 0.48), smoothstep(0.04, 0.32, height));
+        float side = 1.0 - smoothstep(0.5, 1.6, abs(a));
+        return (green * veil * ribs * folds * 0.85 + vec3(0.10, 0.30, 0.36) * farVeil * folds * 0.22) * side * aurora;
+      }
       void main() {
         vec3 d = normalize(skyDirection);
+        #ifdef AURORA_ONLY
+        vec3 glow = polarLights(d);
+        float opacity = max(glow.g, glow.b);
+        gl_FragColor = vec4(glow / max(0.001, opacity), opacity);
+        #else
         float height = max(d.y, 0.0);
         float facing = max(dot(d, lightDirection), 0.0);
         vec3 sky = mix(horizon, zenith, smoothstep(0.0, 0.70, sqrt(height) * 0.77));
@@ -378,17 +433,20 @@ function makeLandscapeSky() {
         sky += vec3(0.62, 0.26, 0.08) * pow(facing, 12.0) * warmGlow * 0.66;
         sky += vec3(0.48, 0.31, 0.13) * pow(facing, 65.0) * lightLevel;
         sky += vec3(0.72, 0.56, 0.32) * smoothstep(0.99958, 0.99985, facing) * lightLevel;
+        if (aurora > 0.005) sky += polarLights(d);
         gl_FragColor = vec4(sky, 1.0);
+        #endif
         #include <colorspace_fragment>
       }`,
-  });
+  }));
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(180, 24, 12), material);
   mesh.renderOrder = 1000;
   mesh.frustumCulled = false;
   scene.add(mesh);
   return mesh;
 }
-const landscapeSky = CLASSIC_LOOK ? null : makeLandscapeSky();
+const landscapeSky = makeLandscapeSky();
+landscapeSky.visible = !CLASSIC_LOOK;
 
 const GEO = {
   sph: new THREE.SphereGeometry(1, 14, 10), sphLo: new THREE.SphereGeometry(1, 9, 7),
@@ -430,18 +488,39 @@ function kind(specs, hullK = 1.07) {
 }
 
 // ------------------------------------------------------------------ world layout + terrain
-const HALF = 128, WATER_Y = -0.9, CELL = 8;
+const HALF = 192, WATER_Y = -0.9, CELL = 8;
 const BASE = { x: 0, z: 10 };
 const WATERING_HOLE = { x: -115, z: 58, r: 7 };
+const ICE_LAKE = { x: 16, z: -156, rx: 28, rz: 13, y: 2.4 };
+const TIDE_POOLS = [[-27, 96, 6, 3.9], [2, 97, 5, 3.8], [29, 93, 6, 3.6]];
+const RED_MESAS = [[-160, -34, 14, 12, 13], [-171, 25, 10, 12, 15], [-155, 51, 13, 8, 11], [-162, -81, 14, 10, 12], [-149, -106, 8, 6, 10]];
 const ARENAS = {
-  bear: { x: 96, z: -30, r: 15, name: 'Grumpy Ridge' },
-  lion: { x: -86, z: -34, r: 16, name: 'Pride Rock' },
+  bear: { x: 96, z: -30, r: 15, name: 'Bear Ridge' },
+  lion: { x: -86, z: -34, r: 16, name: 'Lion Rock' },
   elephant: { x: -94, z: 44, r: 23, name: 'The Watering Hole' },
+  gator: { x: 99, z: 101, r: 13, name: 'Gator Slough' },
+  moose: { x: -38, z: -155, r: 14, name: 'Moose Flats' },
 };
-const FLATS = [{ x: BASE.x, z: BASE.z, r: 22 }, ...Object.values(ARENAS).map(a => ({ x: a.x, z: a.z, r: a.r + 3 }))];
-const PATHS = [[[0, 10], [0, -40], [-8, -75]], [[0, 10], [40, 2], [70, -12], [96, -30]], [[0, 10], [-40, 0], [-70, -18], [-86, -34]], [[-70, -18], [-80, 12], [-94, 44]]];
-const REGION_NAMES = { backyard: 'Backyard Woods', forest: 'Whispering Forest', mountains: 'Grumpy Mountains', savanna: 'Sunny Savanna' };
-function rawH(x, z) {
+const LEGACY_FLATS = [{ ...BASE, r: 22 }, ...[ARENAS.bear, ARENAS.lion, ARENAS.elephant].map(a => ({ ...a, r: a.r + 3 }))];
+const FLATS = [...LEGACY_FLATS, { ...ARENAS.gator, r: 15, h: -0.15 }, { ...ARENAS.moose, r: 16, h: 3.0 }];
+const LEGACY_PATHS = [[[0, 10], [0, -40], [-8, -75]], [[0, 10], [40, 2], [70, -12], [96, -30]], [[0, 10], [-40, 0], [-70, -18], [-86, -34]], [[-70, -18], [-80, 12], [-94, 44]]];
+const NEW_PATHS = [
+  [[40, 2], [30, 29], [25, 55], [10, 80], [-13, 91]],
+  [[10, 80], [36, 80], [57, 82], [75, 88], [99, 101], [122, 110]],
+  [[70, -12], [67, 33], [63, 61], [75, 88]],
+  [[-86, -34], [-107, -31], [-127, -23], [-143, -12], [-157, 7]],
+  [[-8, -75], [-17, -102], [-19, -127], [-26, -144], [-38, -155]],
+];
+const PATHS = [...LEGACY_PATHS, ...NEW_PATHS];
+const REGION_NAMES = {
+  backyard: 'Backyard', forest: 'Pinewood', mountains: 'Granite Range', savanna: 'Golden Savanna',
+  coast: 'Saltmarsh Coast', wetlands: 'Cypress Wetlands', desert: 'Red Rock Desert', tundra: 'Northern Tundra',
+};
+const NEW_REGION_BOUNDS = {
+  coast: [-50, 49, 65, 100], wetlands: [55, 158, 65, 122],
+  desert: [-166, -128, -116, 70], tundra: [-122, 160, -166, -127],
+};
+function legacyRawH(x, z) {
   let h = Math.sin(x * 0.045) * Math.cos(z * 0.05) * 0.9 + Math.sin(x * 0.11 + z * 0.08) * 0.35;
   const m = smooth(46, 78, x);
   if (m > 0) h += m * (5.5 + 4.2 * Math.sin(x * 0.07 + 1) * Math.cos(z * 0.06) + 2.6 * Math.sin(z * 0.11 + x * 0.04)) + smooth(100, 128, x) * 9;
@@ -451,13 +530,24 @@ function rawH(x, z) {
   h += smooth(108, 128, -z) * 7 + smooth(110, 128, -x) * 5;
   return h;
 }
-for (const f of FLATS) f.h = rawH(f.x, f.z);
-function heightAt(x, z) {
-  let h = rawH(x, z);
-  for (const f of FLATS) {
+for (const f of LEGACY_FLATS) f.h = legacyRawH(f.x, f.z);
+function lakeDistance(x, z) {
+  const dx = (x - ICE_LAKE.x) / ICE_LAKE.rx, dz = (z - ICE_LAKE.z) / ICE_LAKE.rz;
+  return Math.hypot(dx, dz) + 0.09 * Math.sin(x * 0.23 + z * 0.14);
+}
+function cliffDistance(x, z) {
+  const side = Math.abs(x) + 2.1 * Math.sin(z * 0.19) + 1.3 * Math.sin(z * 0.07);
+  const north = -z - 8 + 2.4 * Math.sin(x * 0.14) + 1.6 * Math.sin(x * 0.083);
+  return Math.max(side, north);
+}
+function shapeFlats(h, x, z, flats) {
+  for (const f of flats) {
     const d = Math.hypot(x - f.x, z - f.z);
     if (d < f.r + 8) h = lerp(h, f.h, smooth(f.r + 8, f.r, d));
   }
+  return h;
+}
+function shapeOldPonds(h, x, z) {
   // Fill the accidental puddle cut by the base clearing on the savanna path.
   const fill = Math.hypot(x + 31, (z - 10) * 0.6);
   if (fill < 9 && h < WATER_Y + 0.45) h = lerp(h, WATER_Y + 0.45, smooth(9, 5, fill));
@@ -468,9 +558,64 @@ function heightAt(x, z) {
   }
   return h;
 }
+function heightAt(x, z) {
+  let h = legacyRawH(x, z);
+  if (x < -121) {
+    let dunes = 1.9 + 1.15 * Math.sin(x * 0.27 + z * 0.15 + 1.8 * Math.sin(z * 0.12)) + 1.25 * lookNoise(x * 0.13, z * 0.1);
+    for (const [mx, mz, rx, rz, rise] of RED_MESAS) {
+      const r = Math.hypot((x - mx) / rx, (z - mz) / rz) + 0.13 * Math.sin(x * 0.75 + z * 0.24);
+      dunes += rise * (0.27 * smooth(1.4, 0.61, r) + 0.73 * smooth(0.89, 0.56, r));
+    }
+    h = lerp(h, dunes, smooth(-121, -138, x));
+  }
+  if (z < -120) {
+    const drift = 2.6 + 2.9 * lookNoise(x * 0.055 + 9, z * 0.065) + 0.45 * Math.sin(x * 0.23 + z * 0.19);
+    const tarn = lerp(ICE_LAKE.y, drift, smooth(0.97, 1.25, lakeDistance(x, z)));
+    h = lerp(h, tarn, smooth(-120, -137, z));
+  }
+  if (z > 59) {
+    const shore = 108 + 3.8 * Math.sin(x * 0.048) + 2.7 * Math.cos(x * 0.12);
+    const dune = smooth(68, 78, z) * smooth(96, 83, z);
+    let beach = -0.16 + 0.022 * (shore - z) + dune * (0.38 + 1.35 * lookNoise(x * 0.11, z * 0.18));
+    for (const [px, pz, rx, rz] of TIDE_POOLS) {
+      const d = Math.hypot((x - px) / rx, (z - pz) / rz);
+      beach -= 1.65 * smooth(1.25, 0.29, d);
+    }
+    beach -= 5 * smooth(shore - 1, shore + 14, z);
+    const coast = smooth(-79, -52, x) * (1 - smooth(49, 62, x));
+    h = lerp(h, beach, coast * smooth(63, 78, z));
+    if (x > 47) {
+      const ripple = lookNoise(x * 0.087 + 20, z * 0.097);
+      const islands = smooth(0.41, 0.78, ripple) * 1.3;
+      const trail = smooth(5.3, 0.7, pathDist(x, z, NEW_PATHS)) * 0.84;
+      const estuary = -1.08 + Math.max(islands, trail) - 5 * smooth(123, 149, z);
+      h = lerp(h, estuary, smooth(47, 57, x) * smooth(59, 77, z));
+    }
+    if (x < -52) h -= 5 * smooth(77, 103, z) * (1 - smooth(-74, -52, x));
+    // The high ground at either end of the coast also runs down into the sea.
+    h = lerp(h, -6, smooth(133, 158, z));
+  }
+  const rim = cliffDistance(x, z), cliff = smooth(169, 176, rim);
+  if (rim > 165) {
+    const ridges = lookNoise(x * 0.09, z * 0.09);
+    const rise = lerp(19 + 12 * ridges, 10 + 11 * ridges, smooth(-160, -180, z));
+    h += cliff * smooth(156, 131, z) * rise;
+  }
+  return shapeOldPonds(shapeFlats(h, x, z, FLATS), x, z);
+}
+function legacyHeightAt(x, z) {
+  return shapeOldPonds(shapeFlats(legacyRawH(x, z), x, z, LEGACY_FLATS), x, z);
+}
 let terrainSurfaceAt = heightAt;
 const isWet = (x, z, clearance = 0) => terrainSurfaceAt(x, z) < WATER_Y + clearance;
 function regionAt(x, z) {
+  if (z < -125) return 'tundra';
+  if (x < -125) return 'desert';
+  if (z > 60 && x > 52) return 'wetlands';
+  if (z > 64 && x >= -58 && x <= 52) return 'coast';
+  return legacyRegionAt(x, z);
+}
+function legacyRegionAt(x, z) {
   if (x > 52) return 'mountains';
   if (x < -52) return 'savanna';
   if (z < -42) return 'forest';
@@ -480,16 +625,42 @@ function segDist(px, pz, ax, az, bx, bz) {
   const vx = bx - ax, vz = bz - az, t = clamp(((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz), 0, 1);
   return Math.hypot(px - ax - vx * t, pz - az - vz * t);
 }
-function pathDist(x, z) {
+function pathDist(x, z, paths = PATHS) {
   let d = Infinity;
-  for (const p of PATHS) for (let i = 0; i < p.length - 1; i++) d = Math.min(d, segDist(x, z, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]));
+  for (const p of paths) for (let i = 0; i < p.length - 1; i++) d = Math.min(d, segDist(x, z, p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]));
   return d;
 }
 const COL = Object.fromEntries(Object.entries({
   yard: 0x92d06a, yard2: 0x7fc25e, forest: 0x5a9e4e, forest2: 0x4b8d48, mount: 0x9db17f, rock: 0xa9a59a, snow: 0xf3f6fb,
   sav: 0xe5c86e, sav2: 0xd4ae58, sand: 0xeadcaa, path: 0xdcc08e, arena: 0xc9a774,
 }).map(([k, v]) => [k, new THREE.Color(v)]));
-const _c = new THREE.Color(), _c2 = new THREE.Color();
+const _c = new THREE.Color(), _c2 = new THREE.Color(), _rockColor = new THREE.Color();
+const BIOME_SOIL = Object.fromEntries(Object.entries({
+  beach: 0xe0cda3, dune: 0xc3b083, mud: 0x615944, sedge: 0x7d8754,
+  redSand: 0xc68a54, redDune: 0xe4ac70, redStone: 0xa25337, redLedge: 0xc07850,
+  frost: 0xe6eef1, drift: 0xb2c9ce, ice: 0x75b5c9, iceBlue: 0x528fae, cliff: 0x6d6661,
+}).map(([name, color]) => [name, new THREE.Color(color)]));
+function colorOuterBiomes(x, z, y, noise, out) {
+  if (z > 61) {
+    const coast = smooth(61, 81, z) * smooth(-79, -51, x) * (1 - smooth(49, 61, x));
+    out.lerp(_c2.copy(BIOME_SOIL.beach).lerp(BIOME_SOIL.dune, smooth(0.55, 1.9, y) * noise), coast);
+    const marsh = smooth(59, 77, z) * smooth(47, 58, x);
+    out.lerp(_c2.copy(BIOME_SOIL.mud).lerp(BIOME_SOIL.sedge, smooth(WATER_Y - 0.10, WATER_Y + 0.6, y) * (0.45 + 0.55 * noise)), marsh);
+  }
+  if (x < -121) {
+    const band = 0.5 + 0.5 * Math.sin(y * 2.45 + 0.45 * Math.sin(x * 0.31 + z * 0.21));
+    _c2.copy(BIOME_SOIL.redSand).lerp(BIOME_SOIL.redDune, noise);
+    out.lerp(_c2.lerp(_rockColor.copy(BIOME_SOIL.redStone).lerp(BIOME_SOIL.redLedge, band), smooth(4.3, 9, y)), smooth(-121, -139, x));
+  }
+  if (z < -120) {
+    const ice = lakeDistance(x, z);
+    const frost = _c2.copy(BIOME_SOIL.frost).lerp(BIOME_SOIL.drift, noise * 0.53);
+    out.lerp(frost, smooth(-120, -136, z) * smooth(24, 13, y));
+    if (ice < 1.05) out.lerp(_c2.copy(BIOME_SOIL.iceBlue).lerp(BIOME_SOIL.ice, noise), smooth(1.05, 0.88, ice));
+  }
+  const rim = cliffDistance(x, z);
+  if (rim > 171 && z < 140) out.lerp(BIOME_SOIL.cliff, smooth(171, 175, rim) * smooth(145, 131, z) * (0.68 + noise * 0.25));
+}
 function groundColor(x, z, y, out = _c) {
   const n = 0.5 + 0.5 * Math.sin(x * 0.21 + Math.cos(z * 0.17) * 2) * Math.cos(z * 0.13 - x * 0.05);
   out.copy(COL.yard).lerp(COL.yard2, n);
@@ -498,11 +669,12 @@ function groundColor(x, z, y, out = _c) {
   if (mt > 0) { _c2.copy(COL.mount).lerp(COL.rock, smooth(5, 9, y) * 0.8); _c2.lerp(COL.snow, smooth(11, 13.5, y)); out.lerp(_c2, mt); }
   if (sv > 0) out.lerp(_c2.copy(COL.sav).lerp(COL.sav2, n), sv);
   out.lerp(COL.sand, smooth(-0.1, -0.7, y));
+  colorOuterBiomes(x, z, y, n, out);
   const pd = pathDist(x, z);
-  if (pd < 2.2) out.lerp(COL.path, smooth(2.2, 1.1, pd) * 0.85);
+  if (pd < 2.2) out.lerp(z < -125 ? BIOME_SOIL.drift : COL.path, smooth(2.2, 1.1, pd) * 0.85);
   for (const a of Object.values(ARENAS)) {
     const d = Math.hypot(x - a.x, z - a.z);
-    if (d < a.r + 1) out.lerp(COL.arena, smooth(a.r + 1, a.r - 1, d) * 0.35 + (Math.abs(d - a.r) < 0.8 ? 0.4 : 0));
+    if (d < a.r + 1) out.lerp(a === ARENAS.moose ? BIOME_SOIL.drift : COL.arena, smooth(a.r + 1, a.r - 1, d) * 0.35 + (Math.abs(d - a.r) < 0.8 ? 0.4 : 0));
   }
   return out;
 }
@@ -529,16 +701,30 @@ function landscapeGroundColor(x, z, y, out) {
     out.lerp(_c2, mt);
   }
   out.lerp(SOIL.sand, smooth(-0.32, -0.94, y) * (0.65 + broad * 0.35));
+  colorOuterBiomes(x, z, y, mottled, out);
   const path = pathDist(x, z) + (local - 0.5) * 1.3;
-  out.lerp(SOIL.trail, smooth(2.45, 0.3, path) * (0.64 + broad * 0.3));
+  out.lerp(z < -125 ? BIOME_SOIL.drift : SOIL.trail, smooth(2.45, 0.3, path) * (0.64 + broad * 0.3));
   for (const a of Object.values(ARENAS)) {
     const d = Math.hypot(x - a.x, z - a.z) + (local - 0.5) * 1.5;
-    out.lerp(SOIL.clearing, smooth(a.r + 1, a.r - 2, d) * 0.42);
+    out.lerp(a === ARENAS.moose ? BIOME_SOIL.drift : SOIL.clearing, smooth(a.r + 1, a.r - 2, d) * 0.42);
   }
   return out.multiplyScalar(0.86 + local * 0.25);
 }
+const TERRAIN_STEP = 264 / 128;
+const waterTime = { value: 0 };
+const terrainTiles = [];
+function sampleTerrain(x, z, edge, sample) {
+  const gx = (x + edge) / TERRAIN_STEP, gz = (z + edge) / TERRAIN_STEP;
+  const ix = Math.floor(gx), iz = Math.floor(gz), u = gx - ix, v = gz - iz;
+  const east = sample(ix + 1, iz), south = sample(ix, iz + 1);
+  return u + v <= 1 ? sample(ix, iz) * (1 - u - v) + east * u + south * v
+    : sample(ix + 1, iz + 1) * (u + v - 1) + east * (1 - v) + south * (1 - u);
+}
+const legacySurfaceAt = (x, z) => sampleTerrain(x, z, 132, (i, j) => legacyHeightAt(i * TERRAIN_STEP - 132, j * TERRAIN_STEP - 132));
 {
-  const SEG = 128, tg = new THREE.PlaneGeometry(HALF * 2 + 8, HALF * 2 + 8, SEG, SEG);
+  // Keep the original terrain lattice under old locations and share its normals across tiles.
+  const SEG = 192, edge = SEG * TERRAIN_STEP / 2, row = SEG + 1, tileSize = 32;
+  const tg = new THREE.PlaneGeometry(edge * 2, edge * 2, SEG, SEG);
   tg.rotateX(-Math.PI / 2);
   const pos = tg.attributes.position, col = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
@@ -549,29 +735,100 @@ function landscapeGroundColor(x, z, y, out) {
     col[i * 3] = _c.r; col[i * 3 + 1] = _c.g; col[i * 3 + 2] = _c.b;
   }
   // Sample the rendered triangles so the visible edge and water collision agree.
-  const edge = HALF + 4, gridScale = SEG / (edge * 2), row = SEG + 1;
   terrainSurfaceAt = (x, z) => {
-    const gx = (x + edge) * gridScale, gz = (z + edge) * gridScale;
-    if (gx < 0 || gz < 0 || gx >= SEG || gz >= SEG) return heightAt(x, z);
-    const ix = Math.floor(gx), iz = Math.floor(gz), u = gx - ix, v = gz - iz, i = iz * row + ix;
-    const east = pos.getY(i + 1), south = pos.getY(i + row);
-    return u + v <= 1 ? pos.getY(i) * (1 - u - v) + east * u + south * v
-      : pos.getY(i + row + 1) * (u + v - 1) + east * (1 - v) + south * (1 - u);
+    if (Math.abs(x) >= edge || Math.abs(z) >= edge) return heightAt(x, z);
+    return sampleTerrain(x, z, edge, (i, j) => pos.getY(j * row + i));
   };
   tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
   tg.computeVertexNormals();
   const terrainMat = CLASSIC_LOOK ? noLine(toon(0xffffff, { vertexColors: true })) : matte(0xffffff, { vertexColors: true, map: landscapeTexture });
-  const terrain = new THREE.Mesh(tg, terrainMat);
-  terrain.receiveShadow = true;
-  scene.add(terrain);
-  const waterMat = noLine(toon(0x5fc4ea, { transparent: true, opacity: 0.88 }));
-  // The terrain occludes this shared waterline wherever the land rises above it.
-  const coastStart = 68;
-  const inland = new THREE.Mesh(new THREE.PlaneGeometry(edge * 2, coastStart + edge), waterMat);
-  inland.rotation.x = -Math.PI / 2; inland.position.set(0, WATER_Y, (coastStart - edge) / 2);
-  const coast = new THREE.Mesh(new THREE.PlaneGeometry(400, 120), waterMat);
-  coast.rotation.x = -Math.PI / 2; coast.position.set(0, WATER_Y, 128);
-  scene.add(inland, coast);
+  for (let j = 0; j < SEG; j += tileSize) for (let i = 0; i < SEG; i += tileSize) {
+    const geo = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(tg.attributes)) geo.setAttribute(name, attr);
+    const indices = new Uint16Array(tileSize * tileSize * 6);
+    for (let l = 0; l < tileSize; l++) {
+      const start = ((j + l) * SEG + i) * 6;
+      indices.set(tg.index.array.subarray(start, start + tileSize * 6), l * tileSize * 6);
+    }
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
+    const min = new THREE.Vector3(i * TERRAIN_STEP - edge, Infinity, j * TERRAIN_STEP - edge);
+    const max = new THREE.Vector3(min.x + tileSize * TERRAIN_STEP, -Infinity, min.z + tileSize * TERRAIN_STEP);
+    for (let z = j; z <= j + tileSize; z++) for (let x = i; x <= i + tileSize; x++) {
+      const y = pos.getY(z * row + x);
+      min.y = Math.min(min.y, y); max.y = Math.max(max.y, y);
+    }
+    geo.boundingBox = new THREE.Box3(min, max);
+    geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
+    const tile = new THREE.Mesh(geo, terrainMat);
+    tile.receiveShadow = true;
+    scene.add(tile); terrainTiles.push(tile);
+  }
+  const waterMat = noLine(toon(0x5fc4ea, { transparent: true, opacity: 0.88, depthWrite: false }));
+  if (!CLASSIC_LOOK) {
+    waterMat.onBeforeCompile = shader => {
+      shader.uniforms.waterTime = waterTime;
+      shader.vertexShader = 'varying vec2 waterXZ;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nwaterXZ = (modelMatrix * vec4(position, 1.0)).xz;');
+      shader.fragmentShader = 'varying vec2 waterXZ;\nuniform float waterTime;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        float coast = smoothstep(65.0, 80.0, waterXZ.y) * max(smoothstep(-79.0, -52.0, waterXZ.x), smoothstep(83.0, 99.0, waterXZ.y));
+        float marshSheen = 0.0;
+        if (coast > 0.0) {
+          float marsh = smoothstep(46.0, 62.0, waterXZ.x) * (1.0 - smoothstep(123.0, 145.0, waterXZ.y));
+          // Marsh: dark, tea-stained still water that lets the shallow mud bed show through.
+          float mottle = 0.5 + 0.5 * sin(waterXZ.x * 0.21 + sin(waterXZ.y * 0.17) * 2.0) * sin(waterXZ.y * 0.26 - waterXZ.x * 0.07);
+          vec3 tint = mix(vec3(0.095, 0.38, 0.43), mix(vec3(0.055, 0.085, 0.06), vec3(0.085, 0.12, 0.10), mottle), marsh);
+          float wave = sin(waterXZ.y * 3.0 + waterXZ.x * 0.33 + sin(waterXZ.x * 1.25) * 0.7 - waterTime * 1.5);
+          float ripples = smoothstep(0.76, 1.0, wave) * (0.45 + 0.55 * sin(waterXZ.x * 2.3 + waterXZ.y * 0.7) * 0.5) * (1.0 - 0.8 * marsh);
+          diffuseColor.rgb = mix(diffuseColor.rgb, tint + ripples * vec3(0.08, 0.12, 0.10), coast);
+          diffuseColor.a = mix(diffuseColor.a, 0.66, coast * marsh);
+          marshSheen = coast * marsh;
+        }`).replace('#include <opaque_fragment>', `
+        #ifdef USE_FOG
+        if (marshSheen > 0.0) {
+          // Still water mirrors the sky at grazing angles; fogColor tracks the horizon through the day.
+          vec3 upView = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+          float facing = abs(dot(normalize(-vViewPosition), upView));
+          float sheen = pow(1.0 - facing, 4.0) * 0.6;
+          outgoingLight = mix(outgoingLight, fogColor * 0.7, sheen * marshSheen);
+          diffuseColor.a = mix(diffuseColor.a, 0.85, sheen * marshSheen);
+        }
+        #endif
+        #include <opaque_fragment>`);
+    };
+  }
+  // One continuous waterline serves the inland basins, marsh and ocean.
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(820, 650), waterMat);
+  water.rotation.x = -Math.PI / 2; water.position.set(0, WATER_Y, 125);
+  scene.add(water);
+}
+{
+  // Fine, broken fracture lines sit just above the walkable ice.
+  const vertices = [];
+  const crack = (x, z, angle, length, width, detail) => {
+    for (let i = 0; i < detail; i++) {
+      const a = i / detail, b = (i + 1) / detail;
+      const dx = Math.cos(angle), dz = Math.sin(angle);
+      const offsetA = Math.sin(i * 4.4) * 0.25, offsetB = Math.sin((i + 1) * 4.4) * 0.25;
+      const ax = x + dx * length * a - dz * offsetA, az = z + dz * length * a + dx * offsetA;
+      const bx = x + dx * length * b - dz * offsetB, bz = z + dz * length * b + dx * offsetB;
+      if (lakeDistance(ax, az) > 0.89 || lakeDistance(bx, bz) > 0.89) break;
+      const ay = terrainSurfaceAt(ax, az) + 0.016, by = terrainSurfaceAt(bx, bz) + 0.016;
+      const taper = width * (1 - b * 0.79);
+      vertices.push(ax - dz * width, ay, az + dx * width, bx - dz * taper, by, bz + dx * taper, ax + dz * width, ay, az - dx * width,
+        ax + dz * width, ay, az - dx * width, bx - dz * taper, by, bz + dx * taper, bx + dz * taper, by, bz - dx * taper);
+    }
+  };
+  for (let i = 0; i < 22; i++) {
+    const angle = i * 2.39996, radius = 0.2 + lookHash(i, 54) * 0.65;
+    const x = ICE_LAKE.x + Math.cos(angle) * ICE_LAKE.rx * radius, z = ICE_LAKE.z + Math.sin(angle) * ICE_LAKE.rz * radius;
+    crack(x, z, angle + 1.9, 3.4 + 5.2 * lookHash(i, 59), 0.073, 6);
+    crack(x, z, angle - 0.39, 1.7 + 3.4 * lookHash(i, 67), 0.044, 4);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  const iceCracks = new THREE.Mesh(geo, basic(0xd5e6eb, { transparent: true, opacity: 0.57, side: THREE.DoubleSide, depthWrite: false }));
+  scene.add(iceCracks);
 }
 
 // ------------------------------------------------------------------ obstacle grid
@@ -592,8 +849,17 @@ function blockedAt(x, z, r) {
   for (const o of obstaclesNear(x, z)) if (Math.hypot(x - o.x, z - o.z) < o.r + r) return true;
   return false;
 }
-// keep an entity out of obstacles, water and off the map edge
+// The visible cliff faces and the deep sea keep walkers off the edge of the terrain.
 const WADE_DEPTH = 0.24;   // the player can paddle this far below the waterline
+function blocksTerrain(x, z, ox, oz, wade) {
+  const y = terrainSurfaceAt(x, z);
+  if (y < WATER_Y - wade) return true;
+  if (cliffDistance(x, z) < 168 || z > 143) return false;
+  if (y <= terrainSurfaceAt(ox, oz) + 0.002) return false;
+  const dx = terrainSurfaceAt(x + 0.25, z) - terrainSurfaceAt(x - 0.25, z);
+  const dz = terrainSurfaceAt(x, z + 0.25) - terrainSurfaceAt(x, z - 0.25);
+  return Math.hypot(dx, dz) > 0.675;
+}
 function collide(e, r, ox, oz, wade = 0) {
   for (let pass = 0; pass < 2; pass++) {
     for (const o of obstaclesNear(e.x, e.z)) {
@@ -601,12 +867,12 @@ function collide(e, r, ox, oz, wade = 0) {
       if (d < min && d > 1e-4) { e.x += dx / d * (min - d); e.z += dz / d * (min - d); }
     }
   }
-  e.x = clamp(e.x, -HALF + 4, HALF - 4);
-  e.z = clamp(e.z, -HALF + 4, 76);
-  if (ox !== undefined && isWet(e.x, e.z, -wade)) {
-    // Let movement slide along the bank when one axis is still on land.
-    if (!isWet(e.x, oz, -wade) && !blockedAt(e.x, oz, r)) e.z = oz;
-    else if (!isWet(ox, e.z, -wade) && !blockedAt(ox, e.z, r)) e.x = ox;
+  e.x = clamp(e.x, -HALF, HALF);
+  e.z = clamp(e.z, -HALF, HALF);
+  if (ox !== undefined && blocksTerrain(e.x, e.z, ox, oz, wade)) {
+    // Slide along the bank or cliff when one axis is still open.
+    if (!blocksTerrain(e.x, oz, ox, oz, wade) && !blockedAt(e.x, oz, r)) e.z = oz;
+    else if (!blocksTerrain(ox, e.z, ox, oz, wade) && !blockedAt(ox, e.z, r)) e.x = ox;
     else { e.x = ox; e.z = oz; }
   }
 }
@@ -642,6 +908,81 @@ function withWind(material, startHeight, strength) {
 }
 const leavesMat = CLASSIC_LOOK ? null : withWind(matte(0xffffff, { vertexColors: true }), 0.3, 0.035);
 const coverMat = CLASSIC_LOOK ? null : withWind(matte(0xffffff, { vertexColors: true, side: THREE.DoubleSide }), 0.0, 0.27);
+const shrubMat = withWind(CLASSIC_LOOK ? noLine(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide }))
+  : matte(0xffffff, { vertexColors: true, side: THREE.DoubleSide }), 0.11, 0.075);
+
+function branchPart(a, b, radius, color) {
+  const base = new THREE.Vector3(...a), tip = new THREE.Vector3(...b);
+  const direction = tip.clone().sub(base), length = direction.length();
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  const angles = new THREE.Euler().setFromQuaternion(turn).toArray();
+  return part(taper(0.32, 1, 5), color, base.lerp(tip, 0.5).toArray(), [radius, length, radius], angles);
+}
+function shrub({ seed, height, radius, palette, leafSize, narrow = 1, sparse = false, fruit }) {
+  // Review 2026-12-10: fuller shrubs. Rounded, droopier leaves; more twigs; and a few shaded inner
+  // foliage masses so the centre reads as dense leaf cover rather than bare stems.
+  const wood = [], vertices = [], colors = [], leafColor = new THREE.Color();
+  const outline = [[0, 0, 0.66], [0.17, 0.72, 0.84], [0.48, 1, 0.94], [0.8, 0.72, 1.01], [1, 0, 1.06], [0.8, -0.72, 0.99], [0.48, -1, 0.92], [0.17, -0.72, 0.83]];
+  const leaf = (x, y, z, angle, len, breadth, lift, color) => {
+    const dx = Math.cos(angle), dz = Math.sin(angle);
+    leafColor.setHex(color);
+    for (let i = 0; i < outline.length; i++) {
+      for (const [along, across, shade] of [outline[i], outline[(i + 1) % outline.length], [0.46, 0, 0.98]]) {
+        const ridge = along === 0.46 ? breadth * 0.3 : 0;
+        const droop = -len * 0.16 * along * along;
+        vertices.push(x + dx * len * along - dz * breadth * across, y + lift * along + ridge + droop, z + dz * len * along + dx * breadth * across);
+        colors.push(leafColor.r * shade, leafColor.g * shade, leafColor.b * shade);
+      }
+    }
+  };
+  const masses = sparse ? 0 : 4, broad = narrow > 0.7;
+  for (let m = 0; m < masses; m++) {
+    const angle = m * 2.39996 + lookHash(m, seed + 7) * 0.8, r = m === 0 ? 0 : radius * (0.24 + 0.1 * lookHash(m, seed + 8));
+    const size = radius * (m === 0 ? 0.36 : 0.26) * (0.85 + 0.3 * lookHash(m, seed + 9));
+    const y = height * (m === 0 ? 0.46 : 0.36 + 0.12 * lookHash(m, seed + 10));
+    const shade = new THREE.Color(palette[m % palette.length]).multiplyScalar(0.5 + 0.08 * lookHash(m, seed + 11));
+    wood.push(part(GEO.ico0, shade, [Math.cos(angle) * r, y, Math.sin(angle) * r], [size, size * (broad ? 0.85 : 0.65), size], [0.3 * m, angle, 0.2]));
+  }
+  const branches = sparse ? 12 : 15;
+  for (let i = 0; i < branches; i++) {
+    const angle = i * 2.39996 + lookHash(i, seed) * 0.41;
+    const spread = radius * (0.27 + 0.53 * lookHash(i, seed + 1));
+    const tipY = height * (0.45 + 0.5 * lookHash(i, seed + 2)) * (1.15 - spread / radius * 0.36);
+    const dx = Math.cos(angle), dz = Math.sin(angle);
+    const bend = [dx * spread * 0.36, tipY * 0.48, dz * spread * 0.36];
+    const tip = [dx * spread, tipY, dz * spread];
+    wood.push(branchPart([dx * 0.035, -0.025, dz * 0.035], bend, 0.024, 0x67533b),
+      branchPart(bend, tip, 0.014, 0x746249));
+    const twigCount = sparse ? 3 : 5;
+    for (let j = 0; j < twigCount; j++) {
+      const t = 0.12 + 0.8 * j / twigCount;
+      const x = lerp(bend[0], tip[0], t), y = lerp(bend[1], tip[1], t), z = lerp(bend[2], tip[2], t);
+      const side = j % 2 ? 1 : -1, twist = angle + side * (0.65 + 0.55 * lookHash(i + j, seed + 3));
+      const length = leafSize * (0.58 + 0.58 * lookHash(i, seed + j + 9));
+      const end = [x + Math.cos(twist) * length * 0.86, y + length * 0.24, z + Math.sin(twist) * length * 0.86];
+      if (sparse || j % 2 === 0) wood.push(branchPart([x, y, z], end, sparse ? 0.007 : 0.005, 0x746249));
+      for (let k = 0; k < (sparse ? 3 : 6); k++) {
+        const hue = palette[(i * 3 + j + k) % palette.length];
+        const leafAngle = twist + (k - 2.2) * 0.62;
+        const tLeaf = 0.18 + 0.14 * k;
+        const size = length * (0.5 + 0.55 * lookHash(k + 43 * j, i + seed));
+        leaf(lerp(x, end[0], tLeaf), lerp(y, end[1], tLeaf), lerp(z, end[2], tLeaf),
+          leafAngle, size, size * narrow * (0.33 + 0.14 * lookHash(i, k + j)), size * (lookHash(j + seed, k + i) * 0.9 - 0.32), hue);
+      }
+      if (fruit && (i + j * 3) % 7 === 0) {
+        wood.push(part(GEO.ico0, fruit, end, leafSize * 0.17));
+        wood.push(part(GEO.ico0, fruit, [end[0] + 0.038, end[1] - 0.025, end[2] + 0.018], leafSize * 0.13));
+      }
+    }
+    const length = leafSize * 0.78;
+    leaf(...tip, angle + 0.12, length, length * narrow * 0.42, length * 0.18, palette[i % palette.length]);
+  }
+  const cards = new THREE.BufferGeometry();
+  cards.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  cards.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  cards.computeVertexNormals();
+  return { geo: merge([...wood, cards]), material: shrubMat, near: true };
+}
 
 function pineBough() {
   const vertices = [], indices = [], sides = 8;
@@ -731,11 +1072,11 @@ function naturalScenery() {
       leaf(0x737e4e, 1.05, 2.43, -0.22, 1.14, 0.30, 0.87, 0.4),
       leaf(0x89905b, 0.59, 2.64, 0.41, 0.89, 0.28, 0.8, 1.2),
     ], true),
-    bush: scenery([
-      leaf(0x536747, -0.31, 0.31, 0.05, 0.52, 0.39, 0.48),
-      leaf(0x607551, 0.09, 0.49, -0.2, 0.62, 0.48, 0.50, 0.5),
-      leaf(0x6f7950, 0.43, 0.28, 0.2, 0.46, 0.33, 0.47, 0.75),
-    ], true),
+    bush: shrub({ seed: 22, height: 1.25, radius: 0.83, palette: [0x456337, 0x527242, 0x688746, 0x7c9453], leafSize: 0.30 }),
+    berryShrub: shrub({ seed: 25, height: 1.16, radius: 0.79, palette: [0x48643c, 0x607943, 0x6a8a52, 0x7b9052], leafSize: 0.31, fruit: 0xbc533e }),
+    huckleberry: shrub({ seed: 31, height: 1.02, radius: 0.77, palette: [0x344f39, 0x426543, 0x51784d, 0x688557], leafSize: 0.28, fruit: 0x54557f }),
+    thornbush: shrub({ seed: 13, height: 1.02, radius: 1.02, palette: [0x716d3e, 0x877f46, 0x989256, 0x9b8c55], leafSize: 0.23, narrow: 0.55, sparse: true }),
+    juniper: shrub({ seed: 17, height: 0.87, radius: 1.02, palette: [0x3e5950, 0x557463, 0x617e69, 0x829280], leafSize: 0.29, narrow: 0.48 }),
     rock: scenery([[GEO.dod, 0x858576, [0, 0.28, 0], [0.86, 0.54, 0.68], [0.12, 0.5, 0.16]],
       [GEO.ico0, 0x747669, [0.54, 0.11, 0.28], [0.42, 0.30, 0.46], [0.03, 0.8, 0.30]]]),
     boulder: scenery([[GEO.dod, 0x888379, [0, 0.51, 0], [1.29, 1.06, 1.05], [0.29, 0.58, -0.19]],
@@ -784,6 +1125,83 @@ const KINDS = CLASSIC_LOOK ? {
   standing: kind([[GEO.box, 0x9e978c, [0, 1.1, 0], [0.9, 2.2, 0.6], [0, 0, 0.05]]], 1.06),
   mound: kind([[GEO.cone, 0xc58e52, [0, 1.0, 0], [0.9, 2.0, 0.9]], [GEO.cone, 0xb98048, [0.6, 0.6, 0.3], [0.5, 1.2, 0.5]]], 1.08),
 } : naturalScenery();
+
+function wetlandTree(willow) {
+  const bark = willow ? 0x645143 : 0x705346;
+  const parts = [part(taper(0.35, 1, 8), bark, [0.10, 2.05, 0], [0.27, 4.25, 0.26], [0.02, 0, -0.055])];
+  for (let i = 0; i < 7; i++) {
+    const a = i * TAU / 7, x = Math.cos(a), z = Math.sin(a);
+    parts.push(branchPart([x * 0.58, -0.09, z * 0.58], [x * 0.11, 0.82, z * 0.11], 0.16, bark));
+    const y = willow ? 2.65 + lookHash(i, 18) * 0.6 : 2.7 + i * 0.39;
+    const spread = willow ? 1.46 : 1.27 - i * 0.105;
+    parts.push(branchPart([0.09, y - 1.0, 0.06], [x * spread, y, z * spread], 0.092, bark));
+    if (willow) {
+      parts.push(part(GEO.ico, [0x71834f, 0x778d58, 0x899b63][i % 3], [x * spread, y + 0.20, z * spread], [0.96, 0.44, 0.82], [0.03, a, -0.1]));
+      for (let j = 0; j < 3; j++) {
+        const rot = a + (j - 1) * 0.32, r = spread + j * 0.19;
+        parts.push(part(GEO.ico0, [0x617a4c, 0x798b54, 0x899763][j], [Math.cos(rot) * r, y - 0.46, Math.sin(rot) * r],
+          [0.23, 0.62 + lookHash(i, j) * 0.35, 0.25], [z * 0.26, a, -x * 0.28]));
+      }
+    } else {
+      parts.push(part(GEO.ico, [0x455f42, 0x597147, 0x647e52][i % 3], [x * spread * 0.89, y + 0.24, z * spread * 0.89],
+        [spread * 0.88, 0.46, spread * 0.72], [0.07, a, -0.12]));
+    }
+  }
+  parts.push(part(GEO.ico, willow ? 0x849459 : 0x63794f, [0.10, willow ? 3.72 : 5.28, -0.03], willow ? [1.14, 0.51, 0.98] : [0.55, 0.82, 0.52]));
+  return { geo: merge(parts), material: leavesMat || VC };
+}
+function saguaro() {
+  const plant = 0x5e7950, ribs = 0x78925f, parts = [];
+  const stem = (points, r, ends = 1) => {
+    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+    const tube = new THREE.TubeGeometry(curve, 12, r, 10, false);
+    const vertices = tube.attributes.position;
+    // Ten ridges run up the trunk and continue around the curved arms.
+    const tint = [];
+    const green = [new THREE.Color(plant), new THREE.Color(ribs)];
+    for (let i = 0; i < vertices.count; i++) {
+      const c = green[(i % 11) % 2];
+      tint.push(c.r, c.g, c.b);
+    }
+    tube.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+    tube.deleteAttribute('uv');
+    parts.push(tube.toNonIndexed(), part(GEO.sphLo, plant, points.at(-1), [r, r * ends, r]));
+  };
+  stem([[0, -0.05, 0], [-0.02, 0.9, 0], [0.015, 2.9, 0.01]], 0.21);
+  stem([[0, 1.12, 0], [0.42, 1.17, 0.03], [0.58, 1.42, 0.05], [0.61, 2.27, 0.06]], 0.12);
+  stem([[0, 1.6, 0], [-0.36, 1.66, -0.15], [-0.52, 1.86, -0.19], [-0.53, 2.55, -0.21]], 0.13);
+  return { geo: merge(parts) };
+}
+const flatCover = CLASSIC_LOOK ? noLine(toon(0xffffff, { vertexColors: true, side: THREE.DoubleSide })) : coverMat;
+function reedBed() {
+  const parts = [part(grassTuft(1.58, 0.38, 13), 0x819254)];
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.39, x = Math.cos(a) * 0.23, z = Math.sin(a) * 0.23, h = 1.2 + 0.28 * lookHash(i, 19);
+    parts.push(branchPart([x * 0.45, 0, z * 0.45], [x, h, z], 0.022, 0x777647));
+    parts.push(part(GEO.sphLo, 0x725035, [x, h - 0.02, z], [0.046, 0.13, 0.046]));
+  }
+  return { geo: merge(parts), material: flatCover, near: true };
+}
+function lilyPad(bloom) {
+  const pad = new THREE.CircleGeometry(1, 10, 0.35, TAU - 0.53);
+  pad.rotateX(-Math.PI / 2);
+  const parts = [part(pad, 0x639057, [0, 0, 0], [0.32, 1, 0.27])];
+  if (bloom) {
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * TAU;
+      parts.push(part(GEO.ico0, 0xefc5ca, [Math.cos(a) * 0.032, 0.035, Math.sin(a) * 0.032], [0.038, 0.037, 0.024], [0, a, 0]));
+    }
+    parts.push(part(GEO.ico0, 0xe8c66e, [0, 0.063, 0], 0.027));
+  }
+  return { geo: merge(parts), near: true };
+}
+Object.assign(KINDS, {
+  cypress: wetlandTree(false), willow: wetlandTree(true), cactus: saguaro(),
+  sage: shrub({ seed: 35, height: 0.64, radius: 0.8, palette: [0x586d5a, 0x718371, 0x849584, 0x9ba792], leafSize: 0.26, narrow: 0.53, sparse: true }),
+  dwarfWillow: shrub({ seed: 42, height: 0.36, radius: 0.85, palette: [0x635b43, 0x737049, 0x7f8054, 0x8e8055], leafSize: 0.22, narrow: 0.74, sparse: true }),
+  duneGrass: { geo: part(grassTuft(0.75, 0.51, 15), 0xabaa67), material: flatCover, near: true },
+  reeds: reedBed(), lily: lilyPad(false), lilyFlower: lilyPad(true),
+});
 const NOHULL = {
   grass: merge([0, 1, 2].map(i => part(GEO.cone, 0xffffff, [Math.cos(i * 2.1) * 0.06, 0.17, Math.sin(i * 2.1) * 0.06], [0.05, 0.36, 0.05], [Math.cos(i * 2.1) * 0.3, 0, Math.sin(i * 2.1) * 0.3]))),
   tallgrass: merge([0, 1, 2, 3].map(i => part(GEO.cone, 0xffffff, [Math.cos(i * 1.6) * 0.1, 0.42, Math.sin(i * 1.6) * 0.1], [0.06, 0.85, 0.06], [Math.cos(i * 1.6) * 0.25, 0, Math.sin(i * 1.6) * 0.25]))),
@@ -799,9 +1217,9 @@ if (!CLASSIC_LOOK) {
   ]));
 }
 const FLOWER_MUTE = new THREE.Color(0.8, 0.78, 0.7);
-function place(kindName, x, z, s = 1, ry = srand() * TAU, tint = 1, solid = 0) {
+function place(kindName, x, z, s = 1, ry = srand() * TAU, tint = 1, solid = 0, y = heightAt(x, z) - 0.05 * s) {
   const ch = chunkOf(x, z);
-  (ch.lists[kindName] ||= []).push({ x, y: heightAt(x, z) - 0.05 * s, z, s, ry, tint });
+  (ch.lists[kindName] ||= []).push({ x, y, z, s, ry, tint });
   if (solid) addObstacle(x, z, solid * s, kindName).s = s;
 }
 function buildChunks() {
@@ -824,8 +1242,8 @@ function buildChunks() {
       });
       meshes.forEach((mesh, i) => {
         mesh.computeBoundingSphere();
-        if (k && i === 0) { mesh.castShadow = true; mesh.receiveShadow = true; }
-        (nh ? ch.near : ch.group).add(mesh);
+        if (k && i === 0) { mesh.castShadow = !k.near; mesh.receiveShadow = true; }
+        (nh || k?.near ? ch.near : ch.group).add(mesh);
       });
     }
   }
@@ -837,42 +1255,52 @@ function clearOf(x, z, base = 24, path = 3) {
   if (isWet(x, z, 0.6)) return false;
   return true;
 }
-function scatterWorld() {
+function scatterLegacyWorld() {
   const GRID = 3.2;
   const grassTint = CLASSIC_LOOK
     ? { backyard: [0x9ad86f, 0x7cc15c], forest: [0x5aa04e, 0x4b8f46], mountains: [0x9db67f, 0x8aa36e], savanna: [0xe5c86e, 0xcfa752] }
     : { backyard: [0x879955, 0x637d46], forest: [0x849554, 0x58784b], mountains: [0x909b6d, 0x758463], savanna: [0xc5aa68, 0xa48b53] };
-  for (let gx = -HALF + 2; gx < HALF - 2; gx += GRID) for (let gz = -HALF + 2; gz < 78; gz += GRID) {
+  // Keep the old layout and random stream, then leave room for the new paths and shore.
+  const drop = (name, x, z, s, yaw = srand() * TAU, tint = 1, solid = 0) => {
+    if (regionAt(x, z) !== legacyRegionAt(x, z) || isWet(x, z, 0.25) || pathDist(x, z, NEW_PATHS) < (solid ? 3 : 1.45)) return;
+    place(name, x, z, s, yaw, tint, solid);
+  };
+  const dryLegacy = (x, z, clearance) => legacySurfaceAt(x, z) >= WATER_Y + clearance;
+  for (let gx = -126; gx < 126; gx += GRID) for (let gz = -126; gz < 78; gz += GRID) {
     const x = gx + (srand() - 0.5) * GRID * 0.9, z = gz + (srand() - 0.5) * GRID * 0.9;
-    const reg = regionAt(x, z), r = srand(), y = heightAt(x, z);
-    if (isWet(x, z, 0.4)) continue;
+    const reg = legacyRegionAt(x, z), r = srand(), y = legacyHeightAt(x, z), pd = pathDist(x, z, LEGACY_PATHS);
+    const home = Math.hypot(x - BASE.x, z - BASE.z);
+    if (!dryLegacy(x, z, 0.4)) continue;
     // ground cover (no collision)
-    if (srand() < (reg === 'savanna' ? 0.75 : reg === 'mountains' ? 0.35 : 0.6) && Math.hypot(x - BASE.x, z - BASE.z) > 6 && pathDist(x, z) > 1.4) {
+    if (srand() < (reg === 'savanna' ? 0.75 : reg === 'mountains' ? 0.35 : 0.6) && home > 6 && pd > 1.4) {
       const t = grassTint[reg];
       const kindN = reg === 'savanna' && srand() < 0.5 ? 'tallgrass' : 'grass';
-      place(kindN, x + srand(), z + srand(), 0.8 + srand() * 0.8, srand() * TAU, new THREE.Color(t[srand() < 0.5 ? 0 : 1]));
+      drop(kindN, x + srand(), z + srand(), 0.8 + srand() * 0.8, srand() * TAU, new THREE.Color(t[srand() < 0.5 ? 0 : 1]));
     }
-    if (reg === 'backyard' && srand() < 0.13 && pathDist(x, z) > 1.4) place('flower', x - 0.6, z + 0.4, 0.9 + srand() * 0.5, 0, new THREE.Color(pick([0xffffff, 0xff8fb1, 0xb18cff, 0xffb347])));
-    if (!clearOf(x, z, 22)) continue;
-    if (y > 13.5 && reg === 'mountains' && r < 0.25) { place('boulder', x, z, 0.8 + srand(), undefined, 1, 1.1); continue; }
+    if (reg === 'backyard' && srand() < 0.13 && pd > 1.4) drop('flower', x - 0.6, z + 0.4, 0.9 + srand() * 0.5, 0, new THREE.Color(pick([0xffffff, 0xff8fb1, 0xb18cff, 0xffb347])));
+    if (home < 22 || pd < 3 || !dryLegacy(x, z, 0.6) || LEGACY_FLATS.slice(1).some(a => Math.hypot(x - a.x, z - a.z) < a.r)) continue;
+    if (y > 13.5 && reg === 'mountains' && r < 0.25) { drop('boulder', x, z, 0.8 + srand(), undefined, 1, 1.1); continue; }
     if (reg === 'backyard') {
-      if (r < 0.06) place(srand() < 0.2 ? 'appletree' : 'oak', x, z, 0.8 + srand() * 0.6, undefined, 0.9 + srand() * 0.2, 0.35);
-      else if (r < 0.085) place('bush', x, z, 0.8 + srand() * 0.6, undefined, 0.9 + srand() * 0.2, 0.55);
-      else if (r < 0.095) place('rock', x, z, 0.5 + srand() * 0.6, undefined, 1, 0.7);
-      else if (r < 0.1) place('stump', x, z, 0.8 + srand() * 0.5, undefined, 1, 0.38);
+      if (r < 0.06) drop(srand() < 0.2 ? 'appletree' : 'oak', x, z, 0.8 + srand() * 0.6, undefined, 0.9 + srand() * 0.2, 0.35);
+      else if (r < 0.085) drop(!CLASSIC_LOOK && r < 0.067 ? 'berryShrub' : 'bush', x, z, 0.8 + srand() * 0.6, undefined, 0.9 + srand() * 0.2, 0.55);
+      else if (r < 0.095) drop('rock', x, z, 0.5 + srand() * 0.6, undefined, 1, 0.7);
+      else if (r < 0.1) drop('stump', x, z, 0.8 + srand() * 0.5, undefined, 1, 0.38);
     } else if (reg === 'forest') {
-      if (r < 0.2) place('pine', x, z, 0.9 + srand() * 0.9, undefined, 0.85 + srand() * 0.3, 0.32);
-      else if (r < 0.25) place('oak', x, z, 0.9 + srand() * 0.6, undefined, 0.8 + srand() * 0.2, 0.35);
-      else if (r < 0.29) place('bush', x, z, 0.8 + srand() * 0.6, undefined, 0.85, 0.55);
-      else if (r < 0.31) place('rock', x, z, 0.5 + srand() * 0.8, undefined, 1, 0.7);
+      if (r < 0.2) drop('pine', x, z, 0.9 + srand() * 0.9, undefined, 0.85 + srand() * 0.3, 0.32);
+      else if (r < 0.25) drop('oak', x, z, 0.9 + srand() * 0.6, undefined, 0.8 + srand() * 0.2, 0.35);
+      else if (r < 0.29) drop(CLASSIC_LOOK ? 'bush' : 'huckleberry', x, z, 0.8 + srand() * 0.6, undefined, 0.85, 0.55);
+      else if (r < 0.31) drop('rock', x, z, 0.5 + srand() * 0.8, undefined, 1, 0.7);
     } else if (reg === 'mountains') {
-      if (r < 0.1) place(y > 9 ? 'snowpine' : 'pine', x, z, 0.8 + srand() * 0.7, undefined, 0.9 + srand() * 0.2, 0.32);
-      else if (r < 0.18) place(srand() < 0.4 ? 'boulder' : 'rock', x, z, 0.7 + srand() * 1.2, undefined, 0.9 + srand() * 0.2, 0.9);
+      if (r < 0.1) drop(y > 9 ? 'snowpine' : 'pine', x, z, 0.8 + srand() * 0.7, undefined, 0.9 + srand() * 0.2, 0.32);
+      else if (r < 0.18) {
+        const name = srand() < 0.4 ? 'boulder' : !CLASSIC_LOOK && y < 12 && r > 0.145 ? 'juniper' : 'rock';
+        drop(name, x, z, 0.7 + srand() * 1.2, undefined, 0.9 + srand() * 0.2, name === 'juniper' ? 0.52 : 0.9);
+      }
     } else {
-      if (r < 0.03) place('acacia', x, z, 0.9 + srand() * 0.6, undefined, 0.9 + srand() * 0.2, 0.3);
-      else if (r < 0.042) place('mound', x, z, 0.6 + srand() * 0.6, undefined, 1, 0.75);
-      else if (r < 0.055) place('bush', x, z, 0.7 + srand() * 0.5, undefined, new THREE.Color(0xc9c06a), 0.55);
-      else if (r < 0.062) place('rock', x, z, 0.5 + srand() * 0.6, undefined, 1, 0.7);
+      if (r < 0.03) drop('acacia', x, z, 0.9 + srand() * 0.6, undefined, 0.9 + srand() * 0.2, 0.3);
+      else if (r < 0.042) drop('mound', x, z, 0.6 + srand() * 0.6, undefined, 1, 0.75);
+      else if (r < 0.055) drop(CLASSIC_LOOK ? 'bush' : 'thornbush', x, z, 0.7 + srand() * 0.5, undefined, CLASSIC_LOOK ? new THREE.Color(0xc9c06a) : 1, 0.55);
+      else if (r < 0.062) drop('rock', x, z, 0.5 + srand() * 0.6, undefined, 1, 0.7);
     }
   }
   // arena dressing: rings of standing stones / termite mounds / logs
@@ -883,10 +1311,9 @@ function scatterWorld() {
   // trees fencing in the backyard edge of the base clearing
   for (let i = 0; i < 26; i++) {
     const t = i / 26 * TAU, rr = 27 + srand() * 5, x = BASE.x + Math.cos(t) * rr, z = BASE.z + Math.sin(t) * rr;
-    if (pathDist(x, z) > 4 && !isWet(x, z, 0.6)) place('oak', x, z, 1 + srand() * 0.5, undefined, 0.9 + srand() * 0.2, 0.35);
+    if (pathDist(x, z, LEGACY_PATHS) > 4 && dryLegacy(x, z, 0.6)) drop('oak', x, z, 1 + srand() * 0.5, undefined, 0.9 + srand() * 0.2, 0.35);
   }
   if (!CLASSIC_LOOK) addMeadowCover();
-  buildChunks();
 }
 function addMeadowCover() {
   const tint = [new THREE.Color(0x89965a), new THREE.Color(0x6f844b), new THREE.Color(0xa79a67)];
@@ -899,7 +1326,79 @@ function addMeadowCover() {
     place('grass', x, z, 0.55 + 0.66 * patch, lookHash(i + 19, j + 3) * TAU, tint[Math.floor(chance * 9) % tint.length]);
   }
 }
-scatterWorld();
+function scatterExpansion() {
+  const tint = {
+    coast: new THREE.Color(0xb8b17c), wetlands: new THREE.Color(0x8b9a59),
+    desert: new THREE.Color(0xbcaa7c), tundra: new THREE.Color(0xa7a489),
+    redRock: new THREE.Color(0xc29075),
+  };
+  for (let i = -44; i <= 44; i++) for (let j = -44; j <= 33; j++) {
+    const x = i * 4 + (lookHash(i, j) - 0.5) * 3.7, z = j * 4 + (lookHash(j, i + 129) - 0.5) * 3.7;
+    const reg = regionAt(x, z);
+    if (!NEW_REGION_BOUNDS[reg] || cliffDistance(x, z) > 170) continue;
+    const y = terrainSurfaceAt(x, z), pd = pathDist(x, z);
+    const chance = lookHash(i + 41, j + 87), variation = lookHash(j - 69, i + 52), yaw = variation * TAU;
+    const size = 0.75 + 0.65 * variation;
+    const plant = (name, scale = 1, color = 1, solid = 0) => place(name, x, z, size * scale, yaw, color, solid, y - 0.04);
+    if (reg === 'coast') {
+      if (y < WATER_Y || pd < 1.9) continue;
+      if (z < 92 && chance < (y > 0.35 ? 0.69 : 0.32)) plant('duneGrass', 1.1, tint.coast);
+      else if (chance < 0.19 || (z > 92 && chance < 0.31)) plant('rock', 0.54, tint.coast, 0.59);
+    } else if (reg === 'wetlands') {
+      if (z > 130 || pd < 2.35 || Math.hypot(x - ARENAS.gator.x, z - ARENAS.gator.z) < ARENAS.gator.r + 2) continue;
+      if (y < WATER_Y) {
+        if (chance < 0.43) plant('reeds', 0.92, tint.wetlands);
+        else if (chance < 0.70) {
+          for (let k = 0; k < 4; k++) {
+            const a = yaw + k * 2.4, r = 0.3 + k * 0.19, px = x + r * Math.cos(a), pz = z + r * Math.sin(a);
+            if (isWet(px, pz, -0.025)) place(k === 0 && variation < 0.37 ? 'lilyFlower' : 'lily', px, pz, size, a, 1, 0, WATER_Y + 0.015);
+          }
+        } else if (chance < 0.75) plant('cypress', 1.30, 1, 0.44);
+      } else if (chance < 0.17) plant(variation < 0.36 ? 'willow' : 'cypress', 1.38, 1, 0.52);
+      else if (chance < 0.43) plant('reeds', 0.75, tint.wetlands);
+    } else if (reg === 'desert') {
+      if (pd < 3 || y < WATER_Y + 0.3) continue;
+      if (y < 5 && chance < 0.13) plant('cactus', 1.02, 1, 0.45);
+      else if (y < 5 && chance < 0.45) plant('sage', 1.12);
+      else if (chance < 0.52) plant('boulder', 0.77, tint.redRock, 0.94);
+      else if (y < 6 && chance < 0.57) plant('duneGrass', 0.64, tint.desert);
+    } else if (reg === 'tundra') {
+      const ice = lakeDistance(x, z);
+      if (ice < 1.13 || pd < 2.4 || Math.hypot(x - ARENAS.moose.x, z - ARENAS.moose.z) < ARENAS.moose.r + 2) continue;
+      if (chance < (z > -139 || ice < 1.8 ? 0.19 : 0.055)) plant('snowpine', 1.05, 1, 0.35);
+      else if (chance < 0.34) plant('dwarfWillow', 0.87);
+      else if (chance < 0.38) plant('rock', 0.73, tint.tundra, 0.61);
+    }
+  }
+  // Distinct landmarks around two open fighting grounds. Keep the trail mouths open.
+  for (const [a, tree, rock] of [[ARENAS.gator, 'cypress', 'stump'], [ARENAS.moose, 'snowpine', 'standing']]) {
+    for (let i = 0; i < 12; i++) {
+      const yaw = i / 12 * TAU + 0.2, r = a.r + 3.2 + 1.2 * lookHash(i, 51);
+      const x = a.x + Math.cos(yaw) * r, z = a.z + Math.sin(yaw) * r;
+      if (pathDist(x, z) < 4.0) continue;
+      place(i % 3 ? tree : rock, x, z, 0.85 + 0.4 * lookHash(i, 49), yaw, 1, 0.42);
+    }
+  }
+}
+scatterLegacyWorld();
+scatterExpansion();
+buildChunks();
+
+function cullLandscape(x, z) {
+  const limit = CLASSIC_LOOK ? 175 : 132;
+  for (const tile of terrainTiles) {
+    const { min, max } = tile.geometry.boundingBox;
+    tile.visible = Math.hypot(Math.max(min.x - x, x - max.x, 0), Math.max(min.z - z, z - max.z, 0)) < limit;
+  }
+  for (const ch of chunks.values()) {
+    const dx = Math.max(Math.abs(ch.group.userData.cx - x) - CH / 2, 0);
+    const dz = Math.max(Math.abs(ch.group.userData.cz - z) - CH / 2, 0);
+    const distance = Math.hypot(dx, dz);
+    ch.group.visible = distance < limit;
+    ch.near.visible = distance < 58;
+  }
+}
+cullLandscape(BASE.x, BASE.z);
 
 // ------------------------------------------------------------------ particles (one instanced mesh)
 const PMAX = 600;
@@ -984,14 +1483,19 @@ function scatterNodes() {
     forest: { sticks: 26, stones: 12, fiber: 18, berries: 14, dig: 8, treasure: 5 },
     mountains: { sticks: 8, stones: 28, fiber: 8, berries: 6, dig: 6, treasure: 5 },
     savanna: { sticks: 14, stones: 12, fiber: 26, berries: 10, dig: 8, treasure: 4 },
+    coast: { sticks: 5, stones: 5, fiber: 4, treasure: 2 },
+    wetlands: { sticks: 6, fiber: 7, berries: 4, treasure: 3 },
+    desert: { stones: 8, dig: 4, treasure: 4 },
+    tundra: { sticks: 4, stones: 6, dig: 3, treasure: 3 },
   };
-  const bounds = { backyard: [-50, 50, -40, 66], forest: [-50, 50, -120, -46], mountains: [56, 122, -120, 70], savanna: [-122, -56, -120, 70] };
+  const bounds = { backyard: [-50, 50, -40, 66], forest: [-50, 50, -120, -46], mountains: [56, 122, -120, 70], savanna: [-122, -56, -120, 70], ...NEW_REGION_BOUNDS };
   for (const [reg, p] of Object.entries(plan)) for (const [type, n] of Object.entries(p)) {
     let placed = 0, tries = 0;
     while (placed < n && tries++ < 600) {
       const b = bounds[reg], x = b[0] + srand() * (b[1] - b[0]), z = b[2] + srand() * (b[3] - b[2]);
       const near = Math.hypot(x - BASE.x, z - BASE.z);
       if (near < 8 || !clearOf(x, z, 8, 1.6) || blockedAt(x, z, 0.6) || regionAt(x, z) !== reg) continue;
+      if (NEW_REGION_BOUNDS[reg] && (cliffDistance(x, z) > 166 || (reg === 'tundra' && lakeDistance(x, z) < 1.12))) continue;
       if (reg === 'backyard' && type !== 'dig' && near > 45 && srand() < 0.5) continue;   // cluster the starter stuff near home
       addNode(type, x, z); placed++;
     }
@@ -1048,9 +1552,12 @@ function quad(o) {
   [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz], i) => {
     const n = 'leg' + i, lr = sz < 0 ? (o.hindR || o.legR) : o.legR;
     R.grp(n, 'body', sx * G * 0.55, hipY, sz * L * 0.3);
-    R.add(n, taper(0.85), c.leg, [0, -legLen / 2, 0], [lr, legLen, lr]);
-    R.add(n, GEO.sphLo, c.paw || c.leg, [0, -legLen + lr * 0.5, lr * 0.35], [lr * 1.2, lr * 0.7, lr * 1.45]);
-    legs.push({ name: n, ph: (i === 0 || i === 3) ? 0 : Math.PI });
+    const joint = o.joint ? jointLeg(R, n, lr, legLen, sz < 0, c) : null;
+    if (!joint) {
+      R.add(n, taper(0.85), c.leg, [0, -legLen / 2, 0], [lr, legLen, lr]);
+      R.add(n, GEO.sphLo, c.paw || c.leg, [0, -legLen + lr * 0.5, lr * 0.35], [lr * 1.2, lr * 0.7, lr * 1.45]);
+    }
+    legs.push({ name: n, joint, ph: (i === 0 || i === 3) ? 0 : Math.PI });
   });
   R.grp('head', 'body', 0, G * (0.3 + o.neck), L / 2 + H * 0.5);
   R.add('head', GEO.sph, c.head || c.body, [0, 0, 0], [H, H * 0.92, H]);
@@ -1074,19 +1581,512 @@ function rigOut(q, extra = {}) {
   return { root: q.R.root, legs: q.legs, bodyY: q.bodyY, G: q.G, L: q.L, H: q.H, ...extra };
 }
 // a curling chain of segments hanging off a parent group; returns the segment groups for animation
-function chain(R, parent, prefix, n, segLen, r0, r1, colors, bend = [0.35, 0, 0], start = [-0.6, 0, 0]) {
+function chain(R, parent, prefix, n, segLen, r0, r1, colors, bend = [0.35, 0, 0], start = [-0.6, 0, 0], overlap = 0.62) {
   const segs = [];
   let par = parent;
   for (let i = 0; i < n; i++) {
     const name = prefix + i, g = R.grp(name, par, 0, 0, i === 0 ? 0 : -segLen);
     g.rotation.set(...(i === 0 ? start : bend));
     const r = lerp(r0, r1, i / Math.max(1, n - 1));
-    R.add(name, GEO.sph, Array.isArray(colors) ? colors[i % colors.length] : colors, [0, 0, -segLen / 2], [r, r, segLen * 0.62]);
+    R.add(name, GEO.sph, Array.isArray(colors) ? colors[i % colors.length] : colors, [0, 0, -segLen / 2], [r, r, segLen * overlap]);
     segs.push(name); par = name;
   }
   return segs;
 }
+// Limbs are built from joint centres, with a heavier upper leg and a narrower lower leg.
+function limbLink(R, group, color, a, b, rootR, tipR) {
+  const delta = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const length = delta.length();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+  const rot = new THREE.Euler().setFromQuaternion(q);
+  const mid = a.map((n, i) => (n + b[i]) / 2);
+  R.add(group, taper(tipR / rootR, 1, 8), color, mid, [rootR, length + tipR * 0.42, rootR], [rot.x, rot.y, rot.z]);
+  R.add(group, GEO.sphLo, color, b, tipR);
+}
+function jointLeg(R, n, lr, legLen, rear, c, stocky = 1) {
+  const knee = [0, -legLen * 0.45, legLen * (rear ? 0.19 : -0.09)];
+  const foot = [0, -legLen + lr * 0.66, legLen * (rear ? -0.10 : 0.04)];
+  limbLink(R, n, c.upper || c.leg, [0, 0.035, 0], knee, lr * (rear ? 1.7 : 1.35) * stocky, lr * 0.86);
+  R.grp(n + 'shin', n, ...knee);
+  const end = foot.map((v, i) => v - knee[i]);
+  limbLink(R, n + 'shin', c.leg, [0, 0, 0], end, lr * 0.79, lr * 0.64);
+  R.add(n + 'shin', GEO.sphLo, c.paw || c.leg, [0, end[1], end[2] + lr * 0.55], [lr * 1.03, lr * 0.67, lr * 1.45]);
+  return n + 'shin';
+}
+function eyes(R, group, spread, y, z, s, color = EYE) {
+  for (const side of [-1, 1]) {
+    R.add(group, GEO.sphLo, color, [side * spread, y, z], [s, s * 1.08, s * 0.55]);
+    R.add(group, GEO.sphLo, EYE, [side * spread, y, z + s * 0.42], s * 0.52);
+    R.add(group, GEO.sphLo, WHITE, [side * spread - s * 0.18, y + s * 0.27, z + s * 0.85], s * 0.2);
+  }
+}
+function longEars(q, length, width, color, lining) {
+  for (const s of [-1, 1]) {
+    const h = q.H, r = [-0.25, 0, -s * 0.21];
+    q.R.add('head', GEO.sph, color, [s * h * 0.48, h * 0.72 + length * 0.55, -h * 0.17], [width, length, width * 0.5], r);
+    q.R.add('head', GEO.sphLo, lining, [s * h * 0.49, h * 0.8 + length * 0.55, width * 0.35], [width * 0.65, length * 0.75, width * 0.29], r);
+  }
+}
+function wildFox(kind) {
+  const coats = {
+    red: { body: 0xcf692d, belly: 0xf7e5c9, head: 0xe38240, leg: 0x302621, paw: 0x302621, snout: 0xf7e5c9, upper: 0xb7562a, ear: 0xba512c, inner: 0xc58165 },
+    fennec: { body: 0xd5ad79, belly: 0xf8e4c4, head: 0xe1b986, leg: 0x9c704a, paw: 0x8b624b, snout: 0xf8e4c4, upper: 0xc99864, ear: 0xdcb382, inner: 0xd49b86 },
+    arctic: { body: 0xe7e9e5, belly: 0xc0c9d0, head: 0xf3f1e8, leg: 0xc5c9c5, paw: 0x9da8ae, snout: 0xe4e7e1, upper: 0xd6dcd9, ear: 0xd5d9d4, inner: 0xaca7a7 },
+  };
+  const c = coats[kind], fennec = kind === 'fennec', arctic = kind === 'arctic';
+  const q = quad({ len: arctic ? 0.73 : 0.67, girth: arctic ? 0.20 : 0.145, leg: arctic ? 0.16 : 0.19, legR: arctic ? 0.049 : 0.039,
+    head: arctic ? 0.145 : 0.122, neck: 0.28, snout: arctic ? 0.082 : 0.13,
+    ears: fennec ? 'none' : arctic ? 'round' : 'point', earSize: arctic ? 0.62 : 1.36, joint: true, c });
+  const { R } = q;
+  if (fennec) for (const side of [-1, 1]) {
+    const tilt = [0.05, -side * 0.1, -side * 0.36];
+    R.add('head', taper(0.14), c.ear, [side * 0.095, 0.217, -0.024], [0.088, 0.252, 0.039], tilt);
+    R.add('head', taper(0.08), c.inner, [side * 0.101, 0.214, 0.005], [0.056, 0.193, 0.026], tilt);
+  }
+  for (const s of [-1, 1]) R.add('head', GEO.sphLo, c.snout, [s * 0.083, -0.048, 0.009], [0.077, 0.048, 0.095], [0, s * 0.36, s * 0.35]);
+  R.add('body', GEO.sph, c.belly, [0, 0, 0.25], [0.103, 0.125, 0.134]);
+  const tail = chain(R, 'tail', 'tl', 4, arctic ? 0.14 : 0.13, fennec ? 0.058 : 0.093, 0.042,
+    [c.body, c.body, c.body, fennec ? 0x554134 : c.snout], [0.10, 0, 0], [-0.31, 0, 0], 1.04);
+  return rigOut(q, { tailSegs: tail });
+}
+function hareRig(arctic) {
+  const base = arctic ? 0xe9edea : 0xb1875e, belly = arctic ? 0xfaf7ee : 0xe7d3ab, dark = arctic ? 0x9ba5aa : 0x5b483b;
+  const q = quad({ len: 0.54, girth: 0.16, leg: 0.14, legR: 0.035, hindR: 0.068, head: 0.12, neck: 0.8, snout: 0.065, ears: 'none', joint: true,
+    c: { body: base, belly, head: base, leg: base, paw: belly, snout: belly, nose: 0x655654 } });
+  longEars(q, arctic ? 0.095 : 0.205, arctic ? 0.039 : 0.044, base, arctic ? 0xc1bec0 : 0xca987e);
+  for (const s of [-1, 1]) {
+    q.R.add('body', GEO.sph, base, [s * 0.115, -0.035, -0.155], [0.093, 0.145, 0.16], [-0.38, 0, 0]);
+    q.R.add('head', GEO.sphLo, dark, [s * (arctic ? 0.08 : 0.10), arctic ? 0.226 : 0.404, -0.08], [0.027, 0.039, 0.021], [-0.24, 0, -s * 0.21]);
+  }
+  q.R.add('tail', GEO.sph, arctic ? belly : dark, [0, 0.032, -0.026], [0.054, 0.064, 0.07]);
+  return rigOut(q, { hop: true, stride: arctic ? 1.5 : 1.75 });
+}
+function catRig(snow) {
+  const fur = snow ? 0xc4c8c7 : 0xb9824f, throat = snow ? 0xf2f0e8 : 0xe8d1a6, dark = snow ? 0x53565e : 0x41342c;
+  const q = quad({ len: snow ? 1.22 : 1.18, girth: 0.24, leg: 0.33, legR: snow ? 0.072 : 0.057, hindR: 0.079, head: 0.176, neck: 0.17, snout: 0.10,
+    ears: 'round', earSize: 0.7, joint: true, c: { body: fur, belly: throat, head: fur, snout: throat, leg: fur, paw: snow ? throat : fur, nose: dark, ear: dark, inner: fur } });
+  const { R } = q;
+  R.add('body', GEO.sph, fur, [0, 0.035, 0.25], [0.23, 0.24, 0.28]);
+  for (const s of [-1, 1]) {
+    R.add('head', GEO.sph, throat, [s * 0.075, -0.046, 0.12], [0.091, 0.062, 0.073]);
+    if (snow) for (let i = 0; i < 15; i++) {
+      const angle = 0.18 + (i % 3) * 0.50, z = -0.43 + Math.floor(i / 3) * 0.20 + (i % 3) * 0.026;
+      const cross = Math.sqrt(1 - (z / 0.61) ** 2), x = s * Math.cos(angle) * 0.24 * cross, y = Math.sin(angle) * 0.22 * cross;
+      R.add('body', GEO.sphLo, dark, [x, y, z], [0.026, 0.033 + i % 2 * 0.008, 0.052], [0, 0.1, s * angle]);
+      R.add('body', GEO.sphLo, 0xa6a9a7, [x + s * Math.cos(angle) * 0.019, y + Math.sin(angle) * 0.019, z - 0.005], [0.013, 0.018, 0.024], [0, 0.1, s * angle]);
+    }
+  }
+  const tail = chain(R, 'tail', 'tl', 6, snow ? 0.21 : 0.167, snow ? 0.099 : 0.061, snow ? 0.069 : 0.038,
+    snow ? [fur, dark, fur, dark, fur, dark] : [fur, fur, fur, fur, fur, dark], [0.20, 0, 0], [-0.60, 0, 0], 1.02);
+  return rigOut(q, { tailSegs: tail });
+}
+function animalBody(y, girth, length, head) {
+  const R = new Rig();
+  R.grp('body', 'root', 0, y, 0);
+  R.grp('tail', 'body', 0, 0, -length / 2);
+  R.grp('head', 'body', ...head);
+  return { R, bodyY: y, G: girth, L: length, H: girth * 0.7, legs: [] };
+}
+function birdRig(kind) {
+  const bird = {
+    gull: { y: 0.36, g: 0.155, len: 0.56, head: [0, 0.132, 0.21], h: 0.12, body: 0xf5f1e1, wing: 0x9da9b4, tip: 0x333b47, bill: 0xe1ab4a, foot: 0xd9a58a, span: 0.58, beak: 0.14 },
+    duck: { y: 0.29, g: 0.199, len: 0.65, head: [0, 0.27, 0.245], h: 0.111, body: 0x9a9b89, wing: 0x77766b, tip: 0x314c78, bill: 0xdeb351, foot: 0xd98a42, span: 0.48, beak: 0.15 },
+    heron: { y: 0.79, g: 0.197, len: 0.69, head: [0, 0.49, 0.31], h: 0.108, body: 0x9caab0, wing: 0x758590, tip: 0x44525f, bill: 0xe1ac52, foot: 0x8b7c52, span: 0.72, beak: 0.29 },
+    owl: { y: 0.33, g: 0.21, len: 0.46, head: [0, 0.25, 0.085], h: 0.192, body: 0x99704c, wing: 0x79543b, tip: 0x593b2c, bill: 0x72533c, foot: 0x8f7352, span: 0.58, beak: 0.083 },
+    snowyowl: { y: 0.38, g: 0.24, len: 0.52, head: [0, 0.27, 0.095], h: 0.209, body: 0xf3f0e4, wing: 0xe5e1d7, tip: 0xbab9bb, bill: 0x46474c, foot: 0xaca498, span: 0.65, beak: 0.083 },
+    runner: { y: 0.43, g: 0.128, len: 0.51, head: [0, 0.26, 0.32], h: 0.097, body: 0xac8d62, wing: 0x775e46, tip: 0x4e453b, bill: 0x665b51, foot: 0x7e7263, span: 0.31, beak: 0.136 },
+  }[kind];
+  const owl = kind === 'owl' || kind === 'snowyowl', runner = kind === 'runner', duck = kind === 'duck', heron = kind === 'heron', web = kind === 'gull' || duck;
+  const q = animalBody(bird.y, bird.g, bird.len, bird.head), { R } = q, H = q.H = bird.h, G = bird.g;
+  R.add('body', GEO.sph, bird.body, [0, 0, 0], [G, G * (owl ? 1.28 : 0.82), bird.len / 2], [owl ? 0.42 : 0, 0, 0]);
+  if (duck) R.add('body', GEO.sph, 0x744536, [0, 0.007, 0.18], [0.153, 0.135, 0.14]);
+  const face = duck ? 0x376e56 : heron ? 0xe6e4d8 : bird.body;
+  R.add('head', GEO.sph, face, [0, 0, 0], [H, H * 0.87, H * 0.96]);
+  if (heron) {
+    limbLink(R, 'body', 0xcdd2d0, [0, 0.04, 0.20], [0, 0.23, 0.38], 0.096, 0.071);
+    limbLink(R, 'body', 0xd4d6d0, [0, 0.23, 0.38], [0, 0.36, 0.23], 0.071, 0.053);
+    limbLink(R, 'body', 0xd4d6d0, [0, 0.36, 0.23], bird.head, 0.052, 0.071);
+    for (const s of [-1, 1]) R.add('head', GEO.sphLo, 0x394451, [s * 0.069, 0.057, -0.065], [0.036, 0.023, 0.16], [-0.25, 0, s * 0.13]);
+  } else if (duck || runner) {
+    limbLink(R, 'body', duck ? 0xf0ead9 : bird.body, [0, 0.07, 0.14], [0, 0.165, 0.232], G * 0.54, H * 0.79);
+    limbLink(R, 'body', face, [0, 0.163, 0.229], bird.head, H * 0.73, H * 0.7);
+  }
+  if (runner) for (let i = 0; i < 5; i++) R.add('head', GEO.sphLo, 0x534738, [(i - 2) * 0.025, 0.112, -0.06], [0.018, 0.092 - Math.abs(i - 2) * 0.018, 0.028], [-0.64, 0, 0]);
+  if (owl) {
+    for (const s of [-1, 1]) {
+      const disk = kind === 'owl' ? 0xe3c69d : 0xffffff;
+      R.add('head', GEO.sph, kind === 'owl' ? 0x604632 : 0xbeb8ad, [s * H * 0.46, 0.002, H * 0.66], [H * 0.58, H * 0.68, H * 0.37], [0, s * 0.18, -s * 0.17]);
+      R.add('head', GEO.sph, disk, [s * H * 0.45, 0.002, H * 0.77], [H * 0.49, H * 0.60, H * 0.31], [0, s * 0.19, -s * 0.17]);
+      if (kind === 'owl') R.add('head', GEO.cone, bird.tip, [s * 0.12, 0.155, -0.07], [0.072, 0.147, 0.045], [-0.19, 0, -s * 0.37]);
+    }
+    eyes(R, 'head', H * 0.48, H * 0.13, H * 1.05, H * 0.217, 0xe7b33e);
+    for (let i = 0; i < 10; i++) {
+      const x = (i % 4 - 1.5) * G * 0.39, y = 0.12 - Math.floor(i / 4) * 0.071;
+      R.add('body', GEO.sphLo, bird.tip, [x, y, bird.len * 0.43], [0.023, 0.013, 0.032], [0.2, 0, x * -4]);
+    }
+  } else eyes(R, 'head', H * 0.67, H * 0.21, H * 0.68, H * 0.17, heron ? 0xd9b477 : EYE);
+  if (duck) R.add('head', GEO.sph, bird.bill, [0, -0.03, H + 0.056], [0.082, 0.027, bird.beak * 0.64], [0.10, 0, 0]);
+  else R.add('head', GEO.cone, bird.bill, [0, owl ? -0.041 : -0.023, H * 0.78 + bird.beak * 0.36], [H * (heron ? 0.36 : 0.45), bird.beak, H * 0.34], [owl ? 2.28 : 1.68, 0, 0]);
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const n = 'wing' + s;
+    R.grp(n, 'body', s * G * 0.8, G * 0.53, 0.075).rotation.set(0, s * 1.22, -s * 0.28);
+    R.add(n, GEO.sph, bird.wing, [s * bird.span * 0.22, 0, -0.057], [bird.span * 0.36, 0.058, bird.len * 0.38], [0, s * 0.28, 0]);
+    for (let i = 0; i < 5; i++) {
+      const reach = bird.span * (0.36 + i * 0.093);
+      R.add(n, GEO.sphLo, i > 1 ? bird.tip : bird.wing, [s * reach, 0, -0.16 - bird.span * i * 0.026],
+        [bird.span * 0.115, 0.028, bird.len * (0.36 - i * 0.026)], [0, -s * (0.49 + i * 0.07), 0]);
+    }
+    wings.push({ name: n, side: s, folded: s * 1.22 });
+    const leg = 'leg' + s, legR = heron ? 0.035 : runner ? 0.028 : 0.03, hip = -G * 0.43, length = bird.y + hip;
+    R.grp(leg, 'body', s * G * 0.53, hip, owl ? 0.045 : 0.036);
+    const knee = [0, -length * 0.52, length * 0.19], end = [0, -length * 0.48 + 0.021, -length * 0.11];
+    limbLink(R, leg, bird.foot, [0, 0, 0], knee, legR * 1.4, legR * 0.8);
+    const joint = leg + 'shin';
+    R.grp(joint, leg, ...knee);
+    limbLink(R, joint, bird.foot, [0, 0, 0], end, legR * 0.8, legR * 0.64);
+    if (web) R.add(joint, GEO.sphLo, bird.foot, [0, end[1] - 0.004, end[2] + 0.046], [0.075, 0.021, 0.088]);
+    else for (const toe of [-1, 0, 1]) limbLink(R, joint, bird.foot, end, [toe * 0.045, end[1] - 0.008, end[2] + (toe ? 0.077 : 0.117)], legR * 0.53, legR * 0.28);
+    q.legs.push({ name: leg, joint, ph: s < 0 ? 0 : Math.PI });
+  }
+  for (let i = -1; i <= 1; i++) R.add('tail', GEO.sphLo, bird.tip, [i * G * 0.25, 0.017, runner ? -0.23 : -0.07],
+    [G * 0.37, 0.034, runner ? 0.29 : heron ? 0.16 : 0.13], [runner ? 0.40 : 0.19, -i * 0.17, 0]);
+  return rigOut(q, { wings, stride: heron ? 1.6 : runner ? 1.18 : duck ? 0.75 : 0.82,
+    flight: runner ? null : owl ? 'owl' : 'hop', waddle: web, top: bird.y + bird.head[1] + H * 1.43 });
+}
+function batRig() {
+  const q = animalBody(0.19, 0.10, 0.265, [0, 0.10, 0.105]), { R } = q, wings = [];
+  R.add('body', GEO.sph, 0x513e37, [0, -0.005, 0], [0.105, 0.11, 0.141], [0.3, 0, 0]);
+  R.add('body', GEO.sph, 0x80614e, [0, -0.025, 0.044], [0.079, 0.091, 0.112]);
+  R.add('head', GEO.sph, 0x614737, [0, 0, 0], [0.095, 0.087, 0.084]);
+  R.add('head', GEO.sphLo, 0x917264, [0, -0.031, 0.073], [0.048, 0.035, 0.044]);
+  R.add('head', GEO.sphLo, EYE, [0, -0.014, 0.107], [0.023, 0.017, 0.018]);
+  eyes(R, 'head', 0.052, 0.012, 0.066, 0.014);
+  longEars(q, 0.075, 0.044, 0x62463b, 0xa88177);
+  for (const s of [-1, 1]) {
+    const n = 'wing' + s;
+    R.grp(n, 'body', s * 0.075, 0.025, 0.042);
+    const points = [[0, 0, 0], [s * 0.29, 0.04, 0.12], [s * 0.55, -0.018, -0.025],
+      [s * 0.38, -0.026, -0.083], [s * 0.32, -0.025, -0.206], [s * 0.185, -0.02, -0.17], [s * 0.11, -0.03, -0.239], [0, -0.035, -0.2]];
+    const membrane = new THREE.BufferGeometry();
+    const triangles = [[0, 1, 7], [1, 2, 3], [1, 3, 5], [3, 4, 5], [1, 5, 7], [5, 6, 7]];
+    const vertices = [];
+    for (const [a, b, c] of triangles) vertices.push(...points[a], ...points[b], ...points[c], ...points[c], ...points[b], ...points[a]);
+    membrane.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    membrane.computeVertexNormals();
+    R.add(n, membrane, 0x584454, [0, 0, 0], 1);
+    membrane.dispose();
+    limbLink(R, n, 0x795b58, points[0], points[1], 0.028, 0.015);
+    for (const index of [2, 4, 6]) limbLink(R, n, 0x8d6871, points[1], points[index], 0.011, 0.0035);
+    wings.push({ name: n, side: s, folded: s * 1.2 });
+    R.add('body', GEO.sphLo, 0x40312d, [s * 0.061, -0.082, -0.106], [0.036, 0.024, 0.041]);
+  }
+  return rigOut(q, { wings, flight: 'bat', top: 0.45 });
+}
+function rodentRig(kind) {
+  const style = {
+    chipmunk: { L: 0.32, G: 0.102, leg: 0.072, lr: 0.021, H: 0.082, fur: 0xad6942, belly: 0xe9ce9e, tail: 0.062 },
+    marmot: { L: 0.63, G: 0.202, leg: 0.083, lr: 0.044, H: 0.126, fur: 0x947753, belly: 0xb1976f, tail: 0.084 },
+    beaver: { L: 0.78, G: 0.237, leg: 0.09, lr: 0.054, H: 0.156, fur: 0x81583c, belly: 0xb38a5e, tail: 0.11 },
+    otter: { L: 0.93, G: 0.185, leg: 0.077, lr: 0.048, H: 0.147, fur: 0x735344, belly: 0xb39275, tail: 0.077 },
+    hedgehog: { L: 0.37, G: 0.147, leg: 0.045, lr: 0.029, H: 0.088, fur: 0x7b6248, belly: 0xcfb391, tail: 0.018 },
+  }[kind];
+  const { L, G, leg, lr, H, fur, belly, tail } = style;
+  const otter = kind === 'otter', beaver = kind === 'beaver', chip = kind === 'chipmunk', hedgehog = kind === 'hedgehog';
+  const q = quad({ len: L, girth: G, leg, legR: lr, head: H, neck: otter ? 0.83 : hedgehog ? -0.85 : 0.12, snout: H * (hedgehog ? 0.81 : 0.57),
+    ears: 'round', earSize: otter ? 0.47 : beaver ? 0.53 : 0.68, joint: true,
+    c: { body: fur, belly, leg: fur, paw: 0x544137, head: otter || hedgehog ? belly : fur, snout: belly, nose: EYE, ear: fur, inner: belly } });
+  const { R } = q;
+  if (chip) {
+    for (const side of [-1, 1]) {
+      R.add('head', GEO.sphLo, 0x644229, [side * 0.059, 0.021, 0.04], [0.025, 0.014, 0.053], [0, -side * 0.3, 0]);
+      for (let i = 0; i < 5; i++) {
+        const z = (i - 2) * 0.051, cross = Math.sqrt(1 - (z / 0.16) ** 2);
+        R.add('body', GEO.sphLo, 0x553b2b, [side * G * 0.42 * cross, G * 0.85 * cross, z], [0.019, 0.011, 0.047], [0, 0, -side * 0.5]);
+        R.add('body', GEO.sphLo, 0xf4dbb3, [side * G * 0.66 * cross, G * 0.71 * cross, z], [0.022, 0.012, 0.047], [0, 0, -side * 0.72]);
+      }
+    }
+  }
+  if (hedgehog) {
+    R.add('body', GEO.sph, 0x614c3f, [0, 0.034, -0.035], [G * 1.04, G, L * 0.49]);
+    for (let i = 0; i < 42; i++) {
+      const lat = 0.16 + (i % 7) * 0.205, a = i * 2.399, x = Math.cos(a) * Math.cos(lat), z = Math.sin(a) * Math.cos(lat);
+      R.add('body', GEO.cone, i % 3 ? 0xac8e67 : 0xd2b58d, [x * G, 0.034 + Math.sin(lat) * 0.15, -0.035 + z * 0.178],
+        [0.028, 0.089, 0.028], [z * 1.02, 0, -x * 1.02]);
+    }
+  }
+  if (beaver || chip || kind === 'marmot') for (const s of [-1, 1])
+    R.add('head', GEO.box, beaver ? 0xe7ac6c : 0xf0e2c9, [s * H * 0.16, -H * 0.55, H * 1.19], [H * 0.22, H * 0.35, H * 0.16], [0.13, 0, 0]);
+  if (otter) {
+    R.add('body', GEO.sph, 0xc5ad92, [0, 0.039, 0.28], [0.166, 0.157, 0.195]);
+    for (const s of [-1, 1]) {
+      R.add('head', GEO.sph, 0xd2bba0, [s * 0.057, -0.029, 0.099], [0.071, 0.053, 0.067]);
+      for (let i = 0; i < 3; i++) limbLink(R, 'head', 0x776259, [s * 0.061, -0.026 - i * 0.014, 0.151], [s * (0.153 - i * 0.01), -0.021 - i * 0.026, 0.135], 0.004, 0.0015);
+    }
+  }
+  if (beaver) {
+    R.g.tail.rotation.x = -0.26;
+    R.add('tail', GEO.sph, 0x493730, [0, -0.11, -0.21], [0.128, 0.043, 0.29], [0.22, 0, 0]);
+    for (let i = 0; i < 9; i++) R.add('tail', GEO.sphLo, 0x6f5142, [(i % 3 - 1) * 0.057, -0.059 - Math.floor(i / 3) * 0.018, -0.12 - Math.floor(i / 3) * 0.101], [0.031, 0.008, 0.04], [0.22, 0.7, 0]);
+  }
+  const tailSegs = beaver || hedgehog ? [] : chain(R, 'tail', 'tl', 4, tail * 1.46, tail * 0.84, tail * 0.22, fur,
+    [chip ? -0.29 : 0.13, 0, 0], [chip ? 0.83 : -0.38, 0, 0]);
+  return rigOut(q, { tailSegs, hop: chip, stride: chip ? 0.93 : null });
+}
+function shellRig(tortoise) {
+  const G = tortoise ? 0.38 : 0.279, L = tortoise ? 0.86 : 0.72, y = tortoise ? 0.36 : 0.215;
+  const shell = tortoise ? 0x876543 : 0x536747, rim = tortoise ? 0xbb9661 : 0x83905d, skin = tortoise ? 0x9f8860 : 0x6e8050;
+  const q = animalBody(y, G, L, [0, -G * 0.11, L * 0.52]), { R } = q;
+  R.add('body', GEO.sph, rim, [0, -0.04, 0], [G * 1.035, G * 0.44, L * 0.52]);
+  R.add('body', GEO.sph, shell, [0, G * 0.11, 0], [G, G * (tortoise ? 0.94 : 0.57), L * 0.505]);
+  const cap = tortoise ? 0.94 : 0.57;
+  for (let i = 0; i < 9; i++) {
+    const center = i < 3, z = (i % 3 - 1) * L * 0.22, x = center ? 0 : (i < 6 ? -1 : 1) * G * 0.64;
+    const height = G * cap * Math.sqrt(Math.max(0, 1 - (x / G) ** 2 - (z / (L * 0.5)) ** 2));
+    R.add('body', taper(0.91, 1, 6), rim, [x, G * 0.11 + height, z], [G * 0.33, G * 0.075, L * 0.123], [z * 0.85, 0, -x / G * 0.68]);
+    R.add('body', taper(0.82, 1, 6), shell, [x, G * 0.14 + height, z], [G * 0.24, G * 0.071, L * 0.09], [z * 0.85, 0, -x / G * 0.68]);
+  }
+  limbLink(R, 'body', skin, [0, -0.032, L * 0.37], [0, -0.028, L * 0.54], G * 0.35, G * 0.24);
+  R.add('head', GEO.sph, skin, [0, 0, 0.036], [G * 0.34, G * 0.29, G * 0.46]);
+  R.add('head', GEO.sphLo, rim, [0, -G * 0.11, G * 0.43], [G * 0.25, G * 0.10, G * 0.18]);
+  eyes(R, 'head', G * 0.265, G * 0.04, G * 0.37, G * 0.08);
+  limbLink(R, 'tail', skin, [0, -0.065, 0.065], [0, -0.12, -0.105], G * 0.15, G * 0.035);
+  for (const s of [-1, 1]) for (const f of [-1, 1]) {
+    const name = 'leg' + s + '_' + f, h = -G * 0.22, knee = [s * G * 0.44, -y * 0.28, f * 0.045], end = [s * G * 0.28, -y - h - knee[1] + 0.032, 0.038];
+    R.grp(name, 'body', s * G * 0.54, h, f * L * 0.29);
+    limbLink(R, name, skin, [0, 0, 0], knee, G * 0.34, G * 0.25);
+    const joint = name + 'shin';
+    R.grp(joint, name, ...knee);
+    limbLink(R, joint, skin, [0, 0, 0], end, G * 0.25, G * 0.22);
+    R.add(joint, GEO.sphLo, skin, end, [G * 0.30, G * 0.17, G * 0.34]);
+    for (let i = -1; i <= 1; i++) R.add(joint, GEO.sphLo, 0xd1ba8b, [end[0] + i * G * 0.12, end[1] - 0.011, end[2] + G * 0.28], [0.013, 0.012, 0.029]);
+    q.legs.push({ name, joint, ph: s === f ? 0 : Math.PI });
+  }
+  return rigOut(q, { stride: tortoise ? 0.87 : 0.74 });
+}
+function frogRig() {
+  const q = animalBody(0.195, 0.181, 0.42, [0, 0.035, 0.147]), { R } = q;
+  R.add('body', GEO.sph, 0x72934e, [0, 0.034, -0.019], [0.168, 0.141, 0.22], [-0.17, 0, 0]);
+  R.add('body', GEO.sph, 0xbcce86, [0, -0.064, 0.064], [0.155, 0.084, 0.181]);
+  R.add('head', GEO.sph, 0x82a758, [0, 0, 0.044], [0.165, 0.094, 0.153]);
+  R.add('head', GEO.sphLo, 0x42603a, [0, -0.038, 0.118], [0.146, 0.010, 0.083]);
+  R.add('head', GEO.sphLo, 0xa8bc73, [0, -0.054, 0.121], [0.138, 0.024, 0.075]);
+  for (const s of [-1, 1]) {
+    R.add('head', GEO.sph, 0x73974e, [s * 0.106, 0.079, 0.068], 0.064);
+    R.add('head', GEO.sphLo, 0x8d9f53, [s * 0.109, 0.091, 0.098], 0.052);
+    for (const f of [-1, 1]) {
+      const name = 'leg' + s + '_' + f, hind = f < 0;
+      const knee = hind ? [s * 0.091, -0.061, 0.108] : [s * 0.043, -0.068, 0.037];
+      const foot = hind ? [s * 0.034, -0.072, -0.162] : [s * 0.015, -0.058, 0.013];
+      R.grp(name, 'body', s * (hind ? 0.112 : 0.103), -0.05, hind ? -0.11 : 0.11);
+      limbLink(R, name, 0x72934e, [0, 0, 0], knee, hind ? 0.09 : 0.035, hind ? 0.059 : 0.023);
+      const joint = name + 'shin';
+      R.grp(joint, name, ...knee);
+      limbLink(R, joint, 0x93a861, [0, 0, 0], foot, hind ? 0.053 : 0.022, 0.018);
+      for (let i = -1; i <= 1; i++) {
+        const tip = [foot[0] + i * 0.023, foot[1] - 0.012, foot[2] + (hind ? 0.09 : 0.053) - Math.abs(i) * 0.012];
+        limbLink(R, joint, 0xb1bc72, foot, tip, 0.012, 0.010);
+      }
+      q.legs.push({ name, joint, ph: hind ? Math.PI : 0 });
+    }
+  }
+  q.legs.sort((a, b) => a.ph - b.ph);
+  eyes(R, 'head', 0.109, 0.098, 0.129, 0.034, 0xcdb14a);
+  return rigOut(q, { hop: true, stride: 1.08 });
+}
+function arthropodRig(crab) {
+  const q = animalBody(crab ? 0.21 : 0.145, 0.2, 0.45, [0, 0.024, 0.148]), { R } = q;
+  const shell = crab ? 0xbb5539 : 0x906342, accent = crab ? 0xdc8b59 : 0x644832, dark = crab ? 0x8b442e : 0x795336;
+  R.add('body', GEO.sph, shell, [0, 0, 0], crab ? [0.255, 0.141, 0.202] : [0.134, 0.105, 0.249]);
+  R.add('body', GEO.sph, accent, [0, crab ? -0.045 : 0.013, 0.125], crab ? [0.197, 0.058, 0.080] : [0.115, 0.082, 0.105]);
+  if (crab) {
+    for (const s of [-1, 1]) limbLink(R, 'head', dark, [s * 0.077, 0.016, -0.01], [s * 0.095, 0.131, 0.035], 0.023, 0.023);
+    eyes(R, 'head', 0.095, 0.13, 0.047, 0.031, EYE);
+  } else {
+    eyes(R, 'head', 0.029, 0.058, 0.084, 0.017);
+    for (let i = 0; i < 4; i++) R.add('body', GEO.sphLo, i % 2 ? shell : dark, [0, 0.023, 0.075 - i * 0.075], [0.136 - i * 0.01, 0.088 - i * 0.008, 0.065]);
+  }
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const n = 'leg' + s + '_' + i, z = 0.106 - i * 0.088, knee = [s * (0.14 - i * 0.009), 0.045, 0.055 - i * 0.036];
+      R.grp(n, 'body', s * (crab ? 0.176 : 0.091), -0.056, z);
+      limbLink(R, n, dark, [0, 0, 0], knee, crab ? 0.035 : 0.021, crab ? 0.026 : 0.015);
+      const joint = n + 'tip';
+      R.grp(joint, n, ...knee);
+      limbLink(R, joint, shell, [0, 0, 0], [s * 0.08, -q.bodyY + 0.016, -0.029 - i * 0.014], crab ? 0.024 : 0.015, 0.009);
+      q.legs.push({ name: n, joint, ph: (i + (s > 0)) % 2 ? 0 : Math.PI });
+    }
+    const group = 'claw' + s;
+    R.grp(group, 'body', s * (crab ? 0.155 : 0.085), -0.024, 0.123);
+    const elbow = [s * 0.105, -0.016, 0.076], palm = [s * 0.094, 0.014, crab ? 0.177 : 0.242], w = crab && s > 0 ? 1.25 : 0.94;
+    limbLink(R, group, shell, [0, 0, 0], elbow, 0.036, 0.038);
+    limbLink(R, group, accent, elbow, palm, 0.039, 0.053);
+    R.add(group, GEO.sph, shell, palm, [0.083 * w, 0.054 * w, 0.085 * w], [0, -s * 0.45, 0]);
+    for (const claw of [-1, 1]) {
+      const base = [palm[0] + claw * 0.042 * w, palm[1], palm[2] + 0.048];
+      const kink = [base[0] + claw * 0.022 * w, base[1] + 0.014, base[2] + 0.065 * w];
+      limbLink(R, group, accent, base, kink, 0.043 * w, 0.024 * w);
+      limbLink(R, group, accent, kink, [base[0] - claw * 0.023 * w, kink[1] + 0.008, kink[2] + 0.042 * w], 0.024 * w, 0.005);
+    }
+  }
+  if (crab) return rigOut(q, { sideways: true, stride: 0.84 });
+  const tail = chain(R, 'tail', 'tl', 6, 0.128, 0.069, 0.036, [shell, dark], [-0.53, 0, 0], [0.38, 0, 0]);
+  // The chain's local -Z points upward with positive X rotation.
+  tail.forEach((n, i) => { R.g[n].rotation.x = i === 0 ? 0.66 : 0.45; });
+  R.add(tail[5], GEO.cone, dark, [0, -0.016, -0.138], [0.047, 0.114, 0.039], [1.80, 0, 0]);
+  return rigOut(q, { tailSegs: tail, stride: 0.80, top: 0.79 });
+}
+function meerkatRig() {
+  const q = animalBody(0.32, 0.13, 0.55, [0, 0.36, 0.10]), { R } = q, arms = [];
+  const fur = 0xc29d70, throat = 0xe2c79f, dark = 0x534238;
+  R.add('body', GEO.sph, fur, [0, 0.076, 0.011], [0.135, 0.255, 0.136], [0.13, 0, 0]);
+  R.add('body', GEO.sph, throat, [0, 0.107, 0.094], [0.105, 0.196, 0.064], [0.13, 0, 0]);
+  R.add('head', GEO.sph, fur, [0, 0, 0], [0.119, 0.105, 0.113]);
+  R.add('head', GEO.sph, throat, [0, -0.025, 0.097], [0.065, 0.05, 0.075]);
+  R.add('head', GEO.sphLo, EYE, [0, 0.002, 0.161], [0.031, 0.024, 0.019]);
+  for (const s of [-1, 1]) {
+    R.add('head', GEO.sphLo, dark, [s * 0.097, 0.065, -0.024], [0.037, 0.048, 0.023]);
+    R.add('head', GEO.sphLo, dark, [s * 0.066, 0.029, 0.081], [0.042, 0.043, 0.032], [0, s * 0.33, 0]);
+    R.add('head', GEO.sphLo, WHITE, [s * 0.066, 0.042, 0.11], 0.012);
+    const arm = 'arm' + s;
+    R.grp(arm, 'body', s * 0.101, 0.183, 0.041);
+    limbLink(R, arm, fur, [0, 0, 0], [s * 0.012, -0.144, 0.061], 0.049, 0.031);
+    limbLink(R, arm, fur, [s * 0.012, -0.144, 0.061], [-s * 0.022, -0.238, 0.112], 0.029, 0.025);
+    arms.push(arm);
+    const name = 'leg' + s;
+    R.grp(name, 'body', s * 0.076, -0.082, 0.009);
+    q.legs.push({ name, joint: jointLeg(R, name, 0.042, 0.238, true, { leg: fur, paw: dark }), ph: s < 0 ? 0 : Math.PI });
+  }
+  for (let i = 0; i < 4; i++) R.add('body', GEO.sphLo, 0x98785a, [0, 0.01 + i * 0.061, -0.107], [0.097, 0.021, 0.045]);
+  R.g.tail.position.set(0, -0.093, -0.074);
+  const tail = chain(R, 'tail', 'tl', 4, 0.12, 0.045, 0.019, [fur, fur, fur, dark], [0.24, 0, 0], [-0.85, 0, 0]);
+  return rigOut(q, { tailSegs: tail, stride: 0.93, top: 0.85, arms });
+}
+function savannaRig(hyena) {
+  const fur = hyena ? 0xb9955e : 0x7e6150, dark = hyena ? 0x624938 : 0x543e33, snout = hyena ? dark : 0x9b7d6b;
+  const q = quad({ len: hyena ? 1.02 : 0.96, girth: 0.24, leg: hyena ? 0.36 : 0.26, legR: hyena ? 0.054 : 0.068, head: hyena ? 0.173 : 0.211,
+    neck: 0.26, snout: hyena ? 0.132 : 0.185, ears: hyena ? 'round' : 'point', earSize: hyena ? 1.05 : 0.76, joint: true,
+    c: { body: fur, belly: hyena ? 0xd7bd86 : 0xa38068, head: fur, snout, upper: fur, leg: dark, paw: 0x42352e, ear: dark, inner: 0x9a7760, nose: dark } });
+  const { R } = q;
+  R.add('body', GEO.sph, fur, [0, 0.13, 0.23], [0.23, 0.233, 0.33], [0.35, 0, 0]);
+  for (let i = 0; i < 7; i++) R.add('body', GEO.cone, dark, [0, 0.247 + i * 0.012, -0.28 + i * 0.089], [0.052, 0.12 + i * 0.009, 0.065], [-0.34, 0, 0]);
+  if (hyena) {
+    for (const s of [-1, 1]) for (let j = 0; j < 10; j++) {
+      const z = -0.37 + (j % 5) * 0.156, angle = 0.15 + Math.floor(j / 5) * 0.62, cross = Math.sqrt(1 - (z / 0.51) ** 2);
+      R.add('body', GEO.sphLo, dark, [s * Math.cos(angle) * 0.237 * cross, Math.sin(angle) * 0.223 * cross, z + Math.floor(j / 5) * 0.042], [0.028, 0.037, 0.044], [0, 0, s * angle]);
+    }
+  } else {
+    R.add('head', GEO.sph, snout, [0, -0.055, 0.292], [0.115, 0.065, 0.055]);
+    for (const s of [-1, 1]) {
+      R.add('head', GEO.sphLo, dark, [s * 0.041, -0.043, 0.337], [0.022, 0.018, 0.009]);
+      R.add('head', GEO.sph, fur, [s * 0.164, -0.076, 0.113], [0.071, 0.063, 0.094]);
+      const a = [s * 0.105, -0.115, 0.213], b = [s * 0.181, -0.079, 0.243];
+      limbLink(R, 'head', 0xf1e1b9, a, b, 0.048, 0.031);
+      limbLink(R, 'head', 0xf1e1b9, b, [s * 0.199, 0.052, 0.262], 0.031, 0.006);
+    }
+  }
+  const tail = chain(R, 'tail', 'tl', 3, hyena ? 0.11 : 0.105, hyena ? 0.052 : 0.024, 0.036, [fur, dark, dark], [0.15, 0, 0], [hyena ? -0.82 : 0.88, 0, 0]);
+  return rigOut(q, { tailSegs: tail });
+}
+function gatorRig() {
+  const q = animalBody(0.58, 0.59, 2.21, [0, 0.065, 0.96]), { R } = q, green = 0x687448, dark = 0x444f37, pale = 0xa4a474;
+  q.H = 0.31;
+  R.add('body', GEO.sph, green, [0, 0, 0], [0.59, 0.37, 1.22]);
+  R.add('body', GEO.sph, pale, [0, -0.187, 0.11], [0.465, 0.209, 0.99]);
+  R.add('head', GEO.sph, green, [0, 0.06, 0.13], [0.43, 0.258, 0.52]);
+  R.add('head', GEO.sph, pale, [0, -0.159, 0.62], [0.37, 0.095, 0.66]);
+  R.add('head', GEO.sph, 0x2c3327, [0, -0.095, 0.63], [0.408, 0.052, 0.69]);
+  R.add('head', GEO.sph, green, [0, -0.012, 0.66], [0.416, 0.135, 0.68]);
+  for (const s of [-1, 1]) {
+    const eye = [s * 0.294, 0.224, 0.34];
+    R.add('head', GEO.sph, dark, eye, [0.174, 0.114, 0.197]);
+    R.add('head', GEO.sph, 0xd4a447, [s * 0.35, 0.232, 0.462], [0.062, 0.068, 0.055]);
+    R.add('head', GEO.sphLo, EYE, [s * 0.367, 0.237, 0.507], [0.017, 0.049, 0.019]);
+    R.add('head', GEO.sphLo, dark, [s * 0.16, 0.072, 1.16], [0.058, 0.047, 0.066]);
+    for (let i = 0; i < 9; i++) {
+      const front = i / 9;
+      R.add('head', GEO.cone, 0xe7ddbc, [s * (0.387 - front * front * 0.16), -0.107, 0.32 + front * 0.91],
+        [0.027, i % 3 ? 0.093 : 0.14, 0.03], [Math.PI, 0, s * 0.18]);
+    }
+    for (const f of [-1, 1]) {
+      const name = 'leg' + s + '_' + f, knee = [s * 0.37, -0.12, -0.15 + f * 0.035], end = [s * 0.09, -0.28, 0.19];
+      R.grp(name, 'body', s * 0.385, -0.105, f * 0.62);
+      limbLink(R, name, green, [0, 0, 0], knee, 0.183, 0.112);
+      const joint = name + 'shin';
+      R.grp(joint, name, ...knee);
+      limbLink(R, joint, dark, [0, 0, 0], end, 0.12, 0.088);
+      R.add(joint, GEO.sphLo, green, end, [0.146, 0.062, 0.163]);
+      for (let j = -1; j <= 1; j++) limbLink(R, joint, dark, end, [end[0] + j * 0.09, end[1] - 0.025, end[2] + 0.195], 0.039, 0.015);
+      q.legs.push({ name, joint, ph: s === f ? 0 : Math.PI });
+    }
+    for (let i = 0; i < 8; i++) {
+      const z = -0.85 + i * 0.248;
+      R.add('body', GEO.cone, dark, [s * 0.244, 0.302 - Math.abs(z) * 0.105, z], [0.15, 0.19, 0.153], [-0.29, 0, 0]);
+      R.add('body', GEO.sphLo, dark, [s * 0.48, 0.099 - Math.abs(z) * 0.1, z], [0.118, 0.077, 0.146]);
+    }
+  }
+  const tailSegs = chain(R, 'tail', 'tl', 6, 0.43, 0.395, 0.089, [green, 0x5d6944], [0.055, 0, 0], [-0.30, 0, 0]);
+  tailSegs.forEach((name, i) => R.add(name, GEO.cone, dark, [0, 0.31 - i * 0.046, -0.20], [0.16 - i * 0.016, 0.19 - i * 0.019, 0.21 - i * 0.018], [-0.4, 0, 0]));
+  return rigOut(q, { tailSegs, top: 1.08, stride: 2.2 });
+}
+function mooseRig() {
+  const fur = 0x68503c, dark = 0x4c382d, light = 0x9e7d59, antler = 0xc8ab7c;
+  const q = quad({ len: 2.32, girth: 0.56, leg: 1.11, legR: 0.113, head: 0.32, neck: 0.67, snout: 0.21, ears: 'none', joint: true,
+    c: { body: fur, belly: dark, head: fur, snout: dark, upper: light, leg: 0x826d54, paw: 0x38312e, nose: 0x594134 } });
+  const { R } = q;
+  R.add('body', GEO.sph, dark, [0, 0.26, 0.43], [0.538, 0.49, 0.65], [0.4, 0, 0]);
+  limbLink(R, 'body', fur, [0, 0.165, 0.66], [0, 0.56, 1.28], 0.372, 0.237);
+  R.add('head', GEO.sph, dark, [0, -0.118, 0.36], [0.251, 0.269, 0.373], [0.24, 0, 0]);
+  R.add('head', GEO.sph, 0x4f392c, [0, -0.399, -0.096], [0.118, 0.288, 0.161], [-0.33, 0, 0]); // dewlap, also called the bell
+  R.add('head', GEO.sphLo, 0x322a24, [0, -0.205, 0.468], [0.166, 0.052, 0.158]);
+  for (const s of [-1, 1]) {
+    R.add('head', GEO.sphLo, EYE, [s * 0.111, -0.028, 0.661], [0.043, 0.036, 0.023], [0.2, s * 0.39, 0]);
+    R.add('head', GEO.sph, fur, [s * 0.286, 0.112, -0.192], [0.166, 0.119, 0.075], [0, -s * 0.45, s * 0.40]);
+    R.add('head', GEO.sphLo, 0xa18264, [s * 0.324, 0.127, -0.134], [0.112, 0.072, 0.031], [0, -s * 0.45, s * 0.40]);
+    const base = [s * 0.185, 0.22, -0.15], stem = [s * 0.44, 0.32, -0.29], palm = [s * 0.795, 0.52, -0.36];
+    limbLink(R, 'head', antler, base, stem, 0.106, 0.094);
+    limbLink(R, 'head', antler, stem, palm, 0.092, 0.08);
+    R.add('head', GEO.sph, antler, palm, [0.41, 0.275, 0.092], [-0.43, 0, s * 0.55]);
+    for (let j = 0; j < 5; j++) {
+      const a = [s * (0.54 + j * 0.138), 0.47 + j * 0.066, -0.355];
+      const b = [s * (0.51 + j * 0.181), 0.73 + j * 0.075, -0.345 - j * 0.025];
+      limbLink(R, 'head', antler, a, b, 0.089 - j * 0.008, 0.047 - j * 0.006);
+      limbLink(R, 'head', antler, b, [b[0] - s * 0.05, b[1] + 0.14, b[2] + 0.064], 0.047 - j * 0.006, 0.008);
+    }
+    limbLink(R, 'head', antler, stem, [s * 0.26, 0.64, 0.09], 0.091, 0.017);
+  }
+  R.add('tail', GEO.sphLo, dark, [0, -0.035, -0.035], [0.083, 0.11, 0.094]);
+  return rigOut(q, { top: 3.24, stride: 3.0 });
+}
 const BUILD = {
+  bat: batRig,
+  hedgehog: () => rodentRig('hedgehog'),
+  seagull: () => birdRig('gull'),
+  otter: () => rodentRig('otter'),
+  crab: () => arthropodRig(true),
+  heron: () => birdRig('heron'),
+  chipmunk: () => rodentRig('chipmunk'),
+  owl: () => birdRig('owl'),
+  turtle: () => shellRig(false),
+  duck: () => birdRig('duck'),
+  frog: frogRig,
+  beaver: () => rodentRig('beaver'),
+  marmot: () => rodentRig('marmot'),
+  cougar: () => catRig(false),
+  meerkat: meerkatRig,
+  warthog: () => savannaRig(false),
+  hyena: () => savannaRig(true),
+  roadrunner: () => birdRig('runner'),
+  tortoise: () => shellRig(true),
+  fennec: () => wildFox('fennec'),
+  scorpion: () => arthropodRig(false),
+  jackrabbit: () => hareRig(false),
+  arctichare: () => hareRig(true),
+  snowyowl: () => birdRig('snowyowl'),
+  snowleopard: () => catRig(true),
+  arcticfox: () => wildFox('arctic'),
+  gator: gatorRig,
+  moose: mooseRig,
   squirrel() {
     const q = quad({ len: 0.22, girth: 0.075, leg: 0.05, legR: 0.018, hindR: 0.026, head: 0.065, neck: 0.9, snout: 0.03, ears: 'round', earSize: 0.7,
       c: { body: 0xb8683a, belly: 0xf3dfc2, leg: 0xa65c32, head: 0xbd6e3e, snout: 0xf3dfc2, nose: 0x3a2a1e } });
@@ -1116,14 +2116,10 @@ const BUILD = {
     const tail = chain(q.R, 'tail', 'tl', 5, 0.08, 0.06, 0.05, [0x8b8b8d, 0x2b2627], [0.1, 0, 0], [-0.5, 0, 0]);
     return rigOut(q, { tailSegs: tail });
   },
-  fox() {
-    const q = quad({ len: 0.62, girth: 0.14, leg: 0.22, legR: 0.03, head: 0.12, neck: 0.45, snout: 0.12, ears: 'point', earSize: 1.1,
-      c: { body: 0xe07a2e, belly: 0xfff3e2, leg: 0x2f2522, paw: 0x2f2522, head: 0xe5823a, snout: 0xfff3e2, nose: INK, ear: 0xd86f26 } });
-    const tail = chain(q.R, 'tail', 'tl', 4, 0.11, 0.07, 0.09, [0xe07a2e, 0xe07a2e, 0xe07a2e, 0xfff8ee], [0.15, 0, 0], [-0.6, 0, 0]);
-    return rigOut(q, { tailSegs: tail });
-  },
+  fox: () => wildFox('red'),
   deer() {
     const q = quad({ len: 0.95, girth: 0.24, leg: 0.6, legR: 0.045, head: 0.15, neck: 1.6, snout: 0.13, ears: 'long', earSize: 0.45,
+      joint: true,
       c: { body: 0xb77d4e, belly: 0xf2e3cc, leg: 0xa36d42, paw: 0x3a2a1e, head: 0xbd845a, snout: 0xd8b28d, nose: INK } });
     q.R.add('body', GEO.cyl, 0xb77d4e, [0, 0.2, 0.42], [0.08, 0.36, 0.08], [0.6, 0, 0]);         // neck
     for (const sx of [-1, 1]) {
@@ -1145,6 +2141,7 @@ const BUILD = {
   },
   wolf() {
     const q = quad({ len: 0.85, girth: 0.2, leg: 0.36, legR: 0.045, head: 0.16, neck: 0.55, snout: 0.15, ears: 'point', earSize: 0.9,
+      joint: true,
       c: { body: 0x7d8592, belly: 0xd6dbe2, leg: 0x6c7481, head: 0x868e9b, snout: 0xd6dbe2, nose: INK, ear: 0x666e7b } });
     q.R.add('body', GEO.sph, 0x6c7481, [0, 0.1, 0.22], [0.2, 0.16, 0.22]);
     const tail = chain(q.R, 'tail', 'tl', 3, 0.13, 0.07, 0.08, [0x7d8592, 0x7d8592, 0xd6dbe2], [0.2, 0, 0], [-0.9, 0, 0]);
@@ -1152,6 +2149,7 @@ const BUILD = {
   },
   goat() {
     const q = quad({ len: 0.75, girth: 0.22, leg: 0.36, legR: 0.045, head: 0.14, neck: 0.7, snout: 0.12, ears: 'long', earSize: 0.35,
+      joint: true,
       c: { body: 0xf2eee6, belly: 0xffffff, leg: 0xd9d3c8, paw: 0x4a3f38, head: 0xf5f1ea, snout: 0xe8e0d4, nose: INK, ear: 0xe8e0d4 } });
     for (const sx of [-1, 1]) q.R.add('head', GEO.tor, 0x8d7f6e, [sx * 0.07, 0.15, -0.08], [0.09, 0.09, 0.09], [0, Math.PI / 2, 0]);
     q.R.add('head', GEO.cone, 0xe8e0d4, [0, -0.15, 0.12], [0.035, 0.12, 0.035], [Math.PI, 0, 0]);
@@ -1160,6 +2158,7 @@ const BUILD = {
   },
   zebra() {
     const q = quad({ len: 1.2, girth: 0.3, leg: 0.62, legR: 0.06, head: 0.17, neck: 1.5, snout: 0.22, ears: 'point', earSize: 0.8,
+      joint: true,
       c: { body: 0xf7f7f2, belly: 0xffffff, leg: 0xf7f7f2, paw: 0x222222, head: 0xf7f7f2, snout: 0x2a2a2a, nose: INK, ear: 0xf7f7f2 } });
     for (let i = 0; i < 7; i++) { const z = -0.45 + i * 0.15, k = Math.sqrt(Math.max(0.05, 1 - (z / 0.6) ** 2)); q.R.add('body', GEO.sph, 0x232323, [0, 0.02, z], [0.3 * k * 1.03, 0.276 * k * 1.03, 0.035], [0.15 * (i % 2 ? 1 : -1), 0, 0]); }
     q.R.add('body', GEO.cyl, 0xf7f7f2, [0, 0.28, 0.5], [0.1, 0.45, 0.1], [0.7, 0, 0]);
@@ -1176,6 +2175,7 @@ const BUILD = {
   },
   lion() {
     const q = quad({ len: 1.45, girth: 0.36, leg: 0.6, legR: 0.09, head: 0.27, neck: 0.4, snout: 0.15, ears: 'round', earSize: 0.5,
+      joint: true,
       c: { body: 0xdba453, belly: 0xf1d29b, leg: 0xd49a48, head: 0xe0ab5c, snout: 0xf3dcb0, nose: 0x7a4a3a, ear: 0xdba453 } });
     q.R.add('head', GEO.sph, 0xa25a1f, [0, 0.02, -0.1], [0.5, 0.5, 0.32]);           // mane
     for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; q.R.add('head', GEO.sphLo, i % 2 ? 0x8f4b18 : 0xb46a2a, [Math.cos(a) * 0.36, Math.sin(a) * 0.36 + 0.02, -0.05], 0.16); }
@@ -1202,22 +2202,52 @@ const BUILD = {
 // --------------------------------------------------------------- species table
 // behaviour: flee | passive | territorial | aggressive | pack | boss
 const SPECIES = {
-  squirrel: { name: 'Squirrel', icon: '🐿️', region: 'backyard', lv: [1, 3], hp: 16, dmg: 3, speed: 5.2, r: 0.22, beh: 'flee', fear: 6, catch: 0.95, work: 'gather', move: 'Nut Toss', count: 9, scale: 1.5 },
-  rabbit: { name: 'Rabbit', icon: '🐇', region: 'backyard', lv: [1, 3], hp: 18, dmg: 3, speed: 6, r: 0.24, beh: 'flee', fear: 7, catch: 0.9, work: 'gather', move: 'Thump', count: 7, scale: 1.3 },
-  opossum: { name: 'Opossum', icon: '🐀', region: 'backyard', lv: [2, 4], hp: 26, dmg: 4, speed: 3.2, r: 0.25, beh: 'flee', fear: 4, catch: 0.85, work: 'carry', move: 'Play Dead', count: 5 },
-  raccoon: { name: 'Raccoon', icon: '🦝', region: 'backyard', lv: [3, 5], hp: 34, dmg: 5, speed: 4.4, r: 0.3, beh: 'territorial', aggro: 6, catch: 0.75, work: 'carry', move: 'Snack Snatch', count: 5 },
-  fox: { name: 'Fox', icon: '🦊', region: 'forest', lv: [4, 7], hp: 46, dmg: 7, speed: 5.8, r: 0.35, beh: 'aggressive', aggro: 9, catch: 0.62, work: 'dig', move: 'Pounce', count: 6 },
-  deer: { name: 'Deer', icon: '🦌', region: 'forest', lv: [5, 8], hp: 70, dmg: 9, speed: 6.6, r: 0.45, beh: 'passive', fear: 9, catch: 0.55, work: 'chop', move: 'Antler Charge', count: 5 },
-  skunk: { name: 'Skunk', icon: '🦨', region: 'forest', lv: [5, 8], hp: 44, dmg: 5, speed: 3.6, r: 0.25, beh: 'territorial', aggro: 5, catch: 0.6, work: 'gather', move: 'Stink Cloud', count: 4 },
-  wolf: { name: 'Wolf', icon: '🐺', region: 'forest', lv: [6, 9], hp: 62, dmg: 9, speed: 6.4, r: 0.42, beh: 'pack', aggro: 11, catch: 0.5, work: 'chop', move: 'Rally Howl', count: 6, packOf: 3 },
-  goat: { name: 'Mountain Goat', icon: '🐐', region: 'mountains', lv: [8, 11], hp: 80, dmg: 11, speed: 5.4, r: 0.4, beh: 'territorial', aggro: 7, catch: 0.5, work: 'mine', move: 'Headbutt', count: 8 },
-  zebra: { name: 'Zebra', icon: '🦓', region: 'savanna', lv: [11, 14], hp: 110, dmg: 13, speed: 7, r: 0.55, beh: 'passive', fear: 10, catch: 0.45, work: 'carry', move: 'Back Kick', count: 7 },
-  bear: { name: 'Grumpy Bear', icon: '🐻', region: 'mountains', lv: [10, 10], hp: 1800, dmg: 18, speed: 4.6, r: 1.0, beh: 'boss', catch: 0.32, work: 'chop', move: 'Bear Hug', boss: true, scale: 1.25 },
-  lion: { name: 'Lion King-ish', icon: '🦁', region: 'savanna', lv: [14, 14], hp: 2800, dmg: 22, speed: 6.5, r: 0.9, beh: 'boss', catch: 0.28, work: 'mine', move: 'Mighty Roar', boss: true, scale: 1.2 },
-  elephant: { name: 'The Great Elephant', icon: '🐘', region: 'savanna', lv: [18, 18], hp: 4600, dmg: 28, speed: 4.2, r: 2.1, beh: 'boss', catch: 0.24, work: 'chop', move: 'Earthquake Stomp', boss: true, scale: 1.0 },
+  squirrel: { name: 'Squirrel', icon: '🐿️', region: 'backyard', active: 'day', lv: [1, 3], hp: 16, dmg: 3, speed: 5.2, r: 0.22, beh: 'flee', fear: 6, catch: 0.95, work: 'gather', move: 'Nut Toss', count: 8, scale: 1.5 },
+  rabbit: { name: 'Rabbit', icon: '🐇', region: 'backyard', active: 'day', lv: [1, 3], hp: 18, dmg: 3, speed: 6, r: 0.24, beh: 'flee', fear: 7, catch: 0.9, work: 'gather', move: 'Thump', count: 6, scale: 1.3 },
+  opossum: { name: 'Opossum', icon: '🐀', region: 'backyard', active: 'night', lv: [2, 4], hp: 26, dmg: 4, speed: 3.2, r: 0.25, beh: 'flee', fear: 4, catch: 0.85, work: 'carry', move: 'Play Dead', count: 4 },
+  raccoon: { name: 'Raccoon', icon: '🦝', region: 'backyard', active: 'night', lv: [3, 5], hp: 34, dmg: 5, speed: 4.4, r: 0.3, beh: 'territorial', aggro: 6, catch: 0.75, work: 'carry', move: 'Snack Snatch', count: 4 },
+  fox: { name: 'Fox', icon: '🦊', region: 'forest', active: 'dusk', lv: [4, 7], hp: 46, dmg: 7, speed: 5.8, r: 0.35, beh: 'aggressive', aggro: 9, catch: 0.62, work: 'dig', move: 'Pounce', count: 5 },
+  deer: { name: 'Deer', icon: '🦌', region: 'forest', active: 'day', lv: [5, 8], hp: 70, dmg: 9, speed: 6.6, r: 0.45, beh: 'passive', fear: 9, catch: 0.55, work: 'chop', move: 'Antler Charge', count: 4 },
+  skunk: { name: 'Skunk', icon: '🦨', region: 'forest', active: 'night', lv: [5, 8], hp: 44, dmg: 5, speed: 3.6, r: 0.25, beh: 'territorial', aggro: 5, catch: 0.6, work: 'gather', move: 'Stink Cloud', count: 4 },
+  wolf: { name: 'Wolf', icon: '🐺', region: 'forest', active: 'night', lv: [6, 9], hp: 62, dmg: 9, speed: 6.4, r: 0.42, beh: 'pack', aggro: 11, catch: 0.5, work: 'chop', move: 'Rally Howl', count: 6, packOf: 3 },
+  goat: { name: 'Mountain Goat', icon: '🐐', region: 'mountains', active: 'day', lv: [8, 11], hp: 80, dmg: 11, speed: 5.4, r: 0.4, beh: 'territorial', aggro: 7, catch: 0.5, work: 'mine', move: 'Headbutt', count: 6 },
+  zebra: { name: 'Zebra', icon: '🦓', region: 'savanna', active: 'day', lv: [11, 14], hp: 110, dmg: 13, speed: 7, r: 0.55, beh: 'passive', fear: 10, catch: 0.45, work: 'carry', move: 'Back Kick', count: 6 },
+  bear: { name: 'Grizzly', icon: '🐻', region: 'mountains', active: 'any', lv: [10, 10], hp: 1800, dmg: 18, speed: 4.6, r: 1.0, beh: 'boss', catch: 0.32, work: 'chop', move: 'Ground Slam', boss: true, defeatXP: 160, scale: 1.25 },
+  lion: { name: 'Old Lion', icon: '🦁', region: 'savanna', active: 'any', lv: [14, 14], hp: 2800, dmg: 22, speed: 6.5, r: 0.9, beh: 'boss', catch: 0.28, work: 'mine', move: 'Roar', boss: true, defeatXP: 240, scale: 1.2 },
+  elephant: { name: 'Elephant Matriarch', icon: '🐘', region: 'savanna', active: 'any', lv: [18, 18], hp: 4600, dmg: 28, speed: 4.2, r: 2.1, beh: 'boss', catch: 0.24, work: 'chop', move: 'Earthquake Stomp', boss: true, defeatXP: 360, scale: 1.0 },
+  bat: { name: 'Bat', icon: '🦇', region: 'backyard', active: 'night', lv: [2, 4], hp: 22, dmg: 4, speed: 4.7, r: 0.27, beh: 'flee', fear: 4.5, catch: 0.87, work: 'gather', move: 'Dive', count: 4, scale: 1.23, strike: 'dive' },
+  hedgehog: { name: 'Hedgehog', icon: '🦔', region: 'backyard', active: 'dusk', lv: [2, 5], hp: 28, dmg: 4, speed: 2.7, r: 0.24, beh: 'passive', fear: 4.5, catch: 0.88, work: 'gather', move: 'Curl Up', count: 4, scale: 1.25, strike: 'guard' },
+  seagull: { name: 'Seagull', icon: '🐦', region: 'coast', active: 'day', lv: [3, 5], hp: 29, dmg: 5, speed: 4.4, r: 0.30, beh: 'passive', fear: 5, catch: 0.83, work: 'gather', move: 'Wing Strike', count: 5, strike: 'dive' },
+  otter: { name: 'Sea Otter', icon: '🦦', region: 'coast', active: 'day', lv: [4, 7], hp: 40, dmg: 6, speed: 4.6, r: 0.37, beh: 'territorial', aggro: 4, catch: 0.75, work: 'mine', move: 'Tail Sweep', count: 4, swim: true, strike: 'sweep' },
+  crab: { name: 'Crab', icon: '🦀', region: 'coast', active: 'night', lv: [3, 6], hp: 34, dmg: 6, speed: 3.4, r: 0.31, beh: 'territorial', aggro: 4.5, catch: 0.79, work: 'mine', move: 'Claw Pinch', count: 6, strike: 'lunge', swim: true },
+  heron: { name: 'Heron', icon: '🐦', region: 'coast', active: 'dusk', lv: [5, 7], hp: 41, dmg: 7, speed: 4.4, r: 0.36, beh: 'territorial', aggro: 5, catch: 0.72, work: 'gather', move: 'Bill Strike', count: 4, strike: 'lunge', wade: true },
+  chipmunk: { name: 'Chipmunk', icon: '🐿️', region: 'forest', active: 'day', lv: [4, 7], hp: 31, dmg: 5, speed: 5.0, r: 0.24, beh: 'flee', fear: 5.5, catch: 0.76, work: 'gather', move: 'Seed Toss', count: 5, scale: 1.3, strike: 'toss' },
+  owl: { name: 'Owl', icon: '🦉', region: 'forest', active: 'night', lv: [6, 9], hp: 50, dmg: 8, speed: 5.1, r: 0.31, beh: 'territorial', aggro: 6, catch: 0.63, work: 'gather', move: 'Talon Strike', count: 4, strike: 'dive' },
+  turtle: { name: 'Turtle', icon: '🐢', region: 'wetlands', active: 'day', lv: [7, 9], hp: 54, dmg: 7, speed: 2.6, r: 0.35, beh: 'passive', fear: 4.0, catch: 0.70, work: 'carry', move: 'Shell Guard', count: 5, swim: true, strike: 'guard' },
+  duck: { name: 'Duck', icon: '🦆', region: 'wetlands', active: 'day', lv: [7, 10], hp: 50, dmg: 7, speed: 4.2, r: 0.32, beh: 'passive', fear: 5.5, catch: 0.70, work: 'gather', move: 'Wing Beat', count: 5, swim: true, strike: 'dive' },
+  frog: { name: 'Frog', icon: '🐸', region: 'wetlands', active: 'night', lv: [8, 10], hp: 49, dmg: 8, speed: 4.3, r: 0.27, beh: 'flee', fear: 5.5, catch: 0.67, work: 'gather', move: 'Leap Strike', count: 5, scale: 1.12, swim: true, strike: 'lunge' },
+  beaver: { name: 'Beaver', icon: '🦫', region: 'wetlands', active: 'night', lv: [9, 12], hp: 70, dmg: 9, speed: 3.7, r: 0.37, beh: 'territorial', aggro: 5.5, catch: 0.62, work: 'chop', move: 'Tail Slap', count: 5, swim: true, strike: 'sweep' },
+  marmot: { name: 'Marmot', icon: '🐾', region: 'mountains', active: 'day', lv: [8, 11], hp: 57, dmg: 8, speed: 4.1, r: 0.3, beh: 'passive', fear: 5.6, catch: 0.67, work: 'dig', move: 'Warning Call', count: 5, strike: 'stun' },
+  cougar: { name: 'Cougar', icon: '🐈', region: 'mountains', active: 'night', lv: [10, 12], hp: 90, dmg: 12, speed: 6.6, r: 0.49, beh: 'aggressive', aggro: 8.5, catch: 0.53, work: 'chop', move: 'Pounce', count: 5, strike: 'lunge' },
+  meerkat: { name: 'Meerkat', icon: '🐾', region: 'savanna', active: 'day', lv: [11, 13], hp: 70, dmg: 9, speed: 4.9, r: 0.31, beh: 'passive', fear: 6.4, catch: 0.61, work: 'dig', move: 'Alarm Call', count: 5, strike: 'stun' },
+  warthog: { name: 'Warthog', icon: '🐗', region: 'savanna', active: 'day', lv: [12, 15], hp: 105, dmg: 13, speed: 5.6, r: 0.49, beh: 'territorial', aggro: 6.5, catch: 0.51, work: 'dig', move: 'Tusk Charge', count: 5, strike: 'lunge' },
+  hyena: { name: 'Hyena', icon: '🐾', region: 'savanna', active: 'night', lv: [12, 15], hp: 97, dmg: 12, speed: 5.9, r: 0.46, beh: 'pack', aggro: 8, catch: 0.53, work: 'carry', move: 'Crushing Bite', count: 6, packOf: 2, strike: 'lunge' },
+  roadrunner: { name: 'Roadrunner', icon: '🐦', region: 'desert', active: 'day', lv: [13, 15], hp: 76, dmg: 11, speed: 6.6, r: 0.32, beh: 'flee', fear: 6, catch: 0.61, work: 'gather', move: 'Running Peck', count: 5, strike: 'lunge' },
+  tortoise: { name: 'Tortoise', icon: '🐢', region: 'desert', active: 'day', lv: [14, 17], hp: 123, dmg: 12, speed: 2.3, r: 0.42, beh: 'passive', fear: 4.0, catch: 0.54, work: 'carry', move: 'Shell Brace', count: 4, strike: 'guard' },
+  fennec: { name: 'Fennec Fox', icon: '🦊', region: 'desert', active: 'night', lv: [14, 17], hp: 89, dmg: 14, speed: 6.1, r: 0.34, beh: 'aggressive', aggro: 6.6, catch: 0.53, work: 'dig', move: 'Pounce', count: 5, strike: 'lunge' },
+  scorpion: { name: 'Scorpion', icon: '🦂', region: 'desert', active: 'night', lv: [15, 17], hp: 96, dmg: 14, speed: 3.8, r: 0.36, beh: 'territorial', aggro: 5.2, catch: 0.49, work: 'mine', move: 'Tail Sting', count: 4, strike: 'stun' },
+  jackrabbit: { name: 'Jackrabbit', icon: '🐇', region: 'desert', active: 'dusk', lv: [13, 16], hp: 78, dmg: 10, speed: 6.9, r: 0.29, beh: 'flee', fear: 6.5, catch: 0.60, work: 'gather', move: 'Hind Kick', count: 5, strike: 'lunge' },
+  arctichare: { name: 'Arctic Hare', icon: '🐇', region: 'tundra', active: 'day', lv: [14, 16], hp: 91, dmg: 12, speed: 6.0, r: 0.30, beh: 'flee', fear: 5.6, catch: 0.60, work: 'gather', move: 'Hind Kick', count: 5, strike: 'lunge' },
+  snowyowl: { name: 'Snowy Owl', icon: '🦉', region: 'tundra', active: 'day', lv: [15, 18], hp: 108, dmg: 15, speed: 5.7, r: 0.37, beh: 'territorial', aggro: 6.6, catch: 0.49, work: 'gather', move: 'Talon Strike', count: 4, strike: 'dive' },
+  snowleopard: { name: 'Snow Leopard', icon: '🐆', region: 'tundra', active: 'night', lv: [17, 19], hp: 150, dmg: 18, speed: 6.6, r: 0.52, beh: 'aggressive', aggro: 8.7, catch: 0.42, work: 'chop', move: 'Pounce', count: 5, strike: 'lunge' },
+  arcticfox: { name: 'Arctic Fox', icon: '🦊', region: 'tundra', active: 'any', lv: [15, 18], hp: 113, dmg: 15, speed: 5.7, r: 0.36, beh: 'territorial', aggro: 6.7, catch: 0.49, work: 'dig', move: 'Snow Pounce', count: 5, strike: 'lunge' },
+  gator: { name: 'Old Gator', icon: '🐊', region: 'wetlands', active: 'any', lv: [13, 13], hp: 2200, dmg: 21, speed: 4.5, r: 1.14, beh: 'boss', catch: 0.31, work: 'carry', move: 'Tail Sweep', boss: true, scale: 1.1, wade: true, defeatXP: 200 },
+  moose: { name: 'Bull Moose', icon: '🫎', region: 'tundra', active: 'any', lv: [20, 20], hp: 5400, dmg: 32, speed: 5.3, r: 1.38, beh: 'boss', catch: 0.25, work: 'chop', move: 'Antler Charge', boss: true, scale: 1.1, defeatXP: 450 },
 };
-SPECIES.lion.name = 'Sunny the Lion';
-const REGION_BOUNDS = { backyard: [-48, 48, -38, 62], forest: [-48, 48, -118, -48], mountains: [58, 120, -110, 60], savanna: [-120, -58, -110, 30] };
+const REGION_BOUNDS = {
+  backyard: [-48, 48, -38, 62], forest: [-48, 48, -118, -48], mountains: [58, 120, -110, 60], savanna: [-120, -58, -110, 30],
+  ...NEW_REGION_BOUNDS,
+};
 
 // =====================================================================================
 // Game state, dogs and player
@@ -1376,7 +2406,7 @@ function terrainSight(ray, range) {
   return { point, hit: false };
 }
 const sunDir = new THREE.Vector3(0.45, 0.8, 0.35).normalize();
-const CANOPY = { oak: [1.6, 1.0, 4.0], appletree: [1.4, 0.9, 3.4], pine: [1.4, 0.8, 4.4], snowpine: [1.4, 0.8, 4.4], acacia: [2.4, 2.0, 3.0] };
+const CANOPY = { oak: [1.6, 1.0, 4.0], appletree: [1.4, 0.9, 3.4], pine: [1.4, 0.8, 4.4], snowpine: [1.4, 0.8, 4.4], acacia: [2.4, 2.0, 3.0], cypress: [1.9, 2.3, 6.1], willow: [2.2, 1.8, 4.3] };
 let AC = null, muted = false;
 function initAudio() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
 function tone(f, d, wave = 'square', v = 0.05, f2 = null, delay = 0) {
@@ -1416,9 +2446,25 @@ const RIG_T = {};
 function instRig(sp) {
   const t = RIG_T[sp] ||= BUILD[sp]();
   const root = t.root.clone(true), by = n => root.getObjectByName(n);
-  return { root, body: by('body'), head: by('head'), tail: by('tail'), legs: t.legs.map(l => ({ g: by(l.name), ph: l.ph })),
-    tailSegs: (t.tailSegs || []).map(by), trunk: (t.trunk || []).map(by), ears: (t.ears || []).map(by), bodyY: t.bodyY, G: t.G, L: t.L, H: t.H, hop: t.hop,
+  return { ...t, root, body: by('body'), head: by('head'), tail: by('tail'),
+    legs: t.legs.map(l => ({ g: by(l.name), joint: l.joint && by(l.joint), ph: l.ph })),
+    arms: (t.arms || []).map(by),
+    wings: (t.wings || []).map(w => ({ ...w, g: by(w.name) })),
+    tailSegs: (t.tailSegs || []).map(by), trunk: (t.trunk || []).map(by), ears: (t.ears || []).map(by),
     tailRest: (t.tailSegs || []).map(n => by(n).rotation.x), trunkRest: (t.trunk || []).map(n => by(n).rotation.x) };
+}
+function distantWildlifeMesh(sp) {
+  const template = RIG_T[sp];
+  if (!template.distantGeometry) {
+    const pieces = [];
+    template.root.updateMatrixWorld(true);
+    template.root.traverse(obj => {
+      if (obj.isMesh) pieces.push(obj.geometry.clone().applyMatrix4(obj.matrixWorld));
+    });
+    template.distantGeometry = merge(pieces);
+    pieces.forEach(geometry => geometry.dispose());
+  }
+  return new THREE.Mesh(template.distantGeometry, CLASSIC_LOOK ? VC : CREATURE_MAT);
 }
 const animals = [];
 const PAL_COLOR = 0x64f0ad;
@@ -1437,7 +2483,7 @@ function spawnAnimal(sp, lvl, x, z, opts = {}) {
   const a = { id: ++uid, sp, def, lvl, team: opts.pal ? 'pal' : 'wild', g, rig, scale, x, z, y: terrainSurfaceAt(x, z), heading: rnd(TAU), vx: 0, vz: 0,
     hp: maxHp, maxHp, state: 'wander', wt: 0, tx: x, tz: z, home: { x, z }, homeR: opts.homeR || 9, cd: rnd(0.6, 1.4), scd: rnd(2, 6), stun: 0, slow: 0,
     phase: rnd(TAU), hitT: 0, lunge: 0, dazed: false, r: def.r * scale, cy: (rig.bodyY + rig.G * 0.3) * scale, pal: opts.pal || null, boss: !!def.boss && !opts.pal && !!opts.arena,
-    arena: opts.arena || null, ko: 0, guard: 0, buff: 0, label: null, active: true };
+    arena: opts.arena || null, managed: !!opts.managed, feetY: terrainSurfaceAt(x, z), flight: 0, ko: 0, guard: 0, buff: 0, label: null, active: true };
   if (a.pal) {
     const ring = new THREE.Mesh(PAL_RING_GEO, PAL_RING_MAT);
     ring.position.y = 0.06 / scale;
@@ -1454,7 +2500,8 @@ function spawnAnimal(sp, lvl, x, z, opts = {}) {
       rig.head.add(collar, tag);
     }
   }
-  a.top = (rig.bodyY + rig.G + rig.H * 2.2) * scale;
+  a.top = (rig.top || rig.bodyY + rig.G + rig.H * 2.2) * scale;
+  if (rig.flight === 'bat') a.y += a.flight = 0.59;
   g.position.set(a.x, a.y, a.z); g.rotation.y = a.heading;   // place it now, so nothing flashes at the origin before the first update
   animals.push(a);
   return a;
@@ -1467,44 +2514,125 @@ function removeAnimal(a) {
   if (a.stars) { scene.remove(a.stars); a.stars = null; }
   if (a.label) { a.label.remove(); a.label = null; }
 }
-const respawnQueue = [];
-function randomSpot(region, awayFrom = P, minD = 35) {
-  const b = REGION_BOUNDS[region];
-  for (let i = 0; i < 60; i++) {
-    const x = rnd(b[0], b[1]), z = rnd(b[2], b[3]);
-    if (regionAt(x, z) !== region || !clearOf(x, z, 26, 1) || blockedAt(x, z, 1)) continue;
-    if (awayFrom && Math.hypot(x - awayFrom.x, z - awayFrom.z) < minD) continue;
+const WILD_LIMIT = 112, WILDLIFE_VISIBLE = 76;
+const WILD_SPECIES = Object.entries(SPECIES).filter(([, def]) => !def.boss);
+const capturedUntil = new Map();
+const wildlifeFrustum = new THREE.Frustum(), wildlifeMatrix = new THREE.Matrix4(), wildlifeBounds = new THREE.Sphere();
+let wildlifePeriod = '';
+function activityPeriod() {
+  const elevation = Math.sin((S.time - 0.25) * TAU);
+  return elevation < 0 ? 'night' : elevation < 0.28 ? 'twilight' : 'day';
+}
+function inActivityWindow(def, period = wildlifePeriod) {
+  if (def.active === 'any') return true;
+  if (def.active === 'dusk') return period !== 'day';
+  return def.active === (period === 'night' ? 'night' : 'day');
+}
+function updateWildlifeFrustum() {
+  wildlifeFrustum.setFromProjectionMatrix(wildlifeMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+}
+function wildlifeInView(x, y, z, radius = 2) {
+  wildlifeBounds.center.set(x, y, z);
+  wildlifeBounds.radius = radius;
+  return wildlifeFrustum.intersectsSphere(wildlifeBounds);
+}
+function habitatSpot(sp, def, initial) {
+  const [x0, x1, z0, z1] = REGION_BOUNDS[def.region];
+  const anchor = QUEST_BIOMES[def.region].landmark;
+  const nearby = dxz(anchor, P) < 75 || regionAt(P.x, P.z) === def.region;
+  for (let i = 0; i < 75; i++) {
+    let x = rnd(x0, x1), z = rnd(z0, z1);
+    if (i < 35 && (initial || nearby)) {
+      const center = initial ? anchor : P, radius = rnd(13, 40), ang = rnd(TAU);
+      x = center.x + Math.sin(ang) * radius; z = center.z + Math.cos(ang) * radius;
+    }
+    if (i < 28 && def.region === 'coast' && (def.swim || def.wade)) {
+      const [cx, cz] = pick(TIDE_POOLS);
+      x = cx + rnd(-6, 6); z = cz + rnd(-5, 5);
+    }
+    if (habitatBlocked(def, x, z)) continue;
+    const distance = Math.hypot(x - P.x, z - P.z);
+    if (!initial && (distance < 13 || (distance < WILDLIFE_VISIBLE + 4 && wildlifeInView(x, heightAt(x, z) + 0.75, z, 4)))) continue;
+    if (i < 26 && (def.swim || def.wade) && !isWet(x, z, 0.10)) continue;
+    if (animals.some(a => a.managed && Math.hypot(a.x - x, a.z - z) < (a.sp === sp ? 7 : 2))) continue;
     return { x, z };
   }
-  return { x: (b[0] + b[1]) / 2, z: (b[2] + b[3]) / 2 };
+  return null;
 }
-function spawnWild(sp, near) {
-  const def = SPECIES[sp], s = near || randomSpot(def.region, S.mode === 'play' ? P : null);
-  const n = def.packOf || 1, pack = [];
-  for (let i = 0; i < n; i++) {
-    const lvl = rint(def.lv[0], def.lv[1]);
-    let x = s.x + (i ? rnd(-2, 2) : 0), z = s.z + (i ? rnd(-2, 2) : 0);
-    if (isWet(x, z, 0.6) || blockedAt(x, z, def.r)) ({ x, z } = s);
-    const a = spawnAnimal(sp, lvl, x, z, { homeR: def.beh === 'territorial' ? 7 : 12 });
-    pack.push(a);
+function habitatBlocked(def, x, z) {
+  const waterClearance = def.swim || def.wade ? -WADE_DEPTH + 0.015 : 0.045;
+  return regionAt(x, z) !== def.region || Math.hypot(x - BASE.x, z - BASE.z) < 13 ||
+    cliffDistance(x, z) > 167 || isWet(x, z, waterClearance) || blockedAt(x, z, def.r + 0.12) ||
+    Object.values(ARENAS).some(a => Math.hypot(x - a.x, z - a.z) < a.r + 3);
+}
+function spawnWild(sp, count, initial) {
+  const def = SPECIES[sp], spot = habitatSpot(sp, def, initial);
+  if (!spot) return 0;
+  const pack = [spawnAnimal(sp, rint(...def.lv), spot.x, spot.z, { managed: true, homeR: def.swim ? 6 : def.beh === 'territorial' ? 7 : 11 })];
+  for (let i = 1; i < count; i++) {
+    let placed = false;
+    for (let j = 0; j < 12 && !placed; j++) {
+      const x = spot.x + rnd(-3, 3), z = spot.z + rnd(-3, 3);
+      if (habitatBlocked(def, x, z) || pack.some(a => Math.hypot(x - a.x, z - a.z) < 0.8)) continue;
+      if (!initial && Math.hypot(x - P.x, z - P.z) < WILDLIFE_VISIBLE + 2 && wildlifeInView(x, heightAt(x, z) + 0.75, z, 2)) continue;
+      pack.push(spawnAnimal(sp, rint(...def.lv), x, z, { managed: true, homeR: 11 }));
+      placed = true;
+    }
   }
-  if (n > 1) pack.forEach(a => a.pack = pack);
-  return pack[0];
+  if (def.packOf) pack.forEach(a => a.pack = pack);
+  return pack.length;
+}
+function maintainWildlife(initial = false) {
+  wildlifePeriod = activityPeriod();
+  if (!initial) updateWildlifeFrustum();
+  const counts = {};
+  let total = 0;
+  for (const a of [...animals]) {
+    if (a.team !== 'wild' || a.def.boss) continue;
+    const eligible = inActivityWindow(a.def);
+    if (eligible && (a.state === 'sleep' || a.state === 'retreat')) {
+      a.state = 'wander'; a.wt = 0; a.offWindow = false;
+    } else if (!eligible && !a.capturing && !a.dazed && !(a.activityGrace > simT)) {
+      const d = dxz(a, P), visible = d < WILDLIFE_VISIBLE && wildlifeInView(a.x, a.y + a.cy, a.z);
+      if (a.managed && !visible && (d > 31 || a.state === 'retreat')) { removeAnimal(a); continue; }
+      if (!a.offWindow) {
+        a.offWindow = true;
+        const canSleep = visible && d < 14 && (d < 7 || a.idle || a.id % 2 === 0);
+        a.state = canSleep ? 'sleep' : 'retreat';
+        a.wt = canSleep ? rnd(14, 28) : 0;
+        a.target = null;
+      }
+    }
+    if (eligible) a.offWindow = false;
+    if (a.managed) { inc(counts, a.sp); total++; }
+  }
+  for (const [sp, def] of WILD_SPECIES) {
+    if (total >= WILD_LIMIT) break;
+    if (!inActivityWindow(def)) continue;
+    const waiting = capturedUntil.get(sp);
+    if (waiting) {
+      while (waiting.length && waiting[0] <= simT) waiting.shift();
+      if (!waiting.length) capturedUntil.delete(sp);
+    }
+    let missing = def.count - (counts[sp] || 0) - (waiting?.length || 0);
+    while (missing > 0 && total < WILD_LIMIT) {
+      const n = spawnWild(sp, Math.min(def.packOf || 1, missing, WILD_LIMIT - total), initial);
+      if (!n) break;
+      total += n; missing -= n;
+    }
+  }
 }
 function populate() {
-  for (const [sp, def] of Object.entries(SPECIES)) {
-    if (def.boss) continue;
-    for (let i = 0; i < def.count / (def.packOf || 1); i++) spawnWild(sp);
+  if (activityPeriod() !== 'night') {
+    spawnAnimal('squirrel', 1, BASE.x + 17, BASE.z - 12, { homeR: 6, managed: true });
+    spawnAnimal('squirrel', 2, BASE.x - 18, BASE.z - 8, { homeR: 6, managed: true });
   }
-  // a couple of squirrels right next to home so the first catch is easy to find
-  spawnAnimal('squirrel', 1, BASE.x + 17, BASE.z - 12, { homeR: 6 });
-  spawnAnimal('squirrel', 2, BASE.x - 18, BASE.z - 8, { homeR: 6 });
+  maintainWildlife(true);
   spawnBosses();
 }
 function spawnBosses() {
-  for (const sp of ['bear', 'lion', 'elephant']) {
+  for (const [sp, ar] of Object.entries(ARENAS)) {
     if (S.boss[sp] === 'caught' || animals.some(a => a.sp === sp && a.boss)) continue;
-    const ar = ARENAS[sp];
     const a = spawnAnimal(sp, SPECIES[sp].lv[0], ar.x, ar.z, { arena: ar });
     a.state = 'boss';
     if (S.boss[sp] === 'defeated') { a.dazed = true; a.hp = 0; }
@@ -1533,12 +2661,12 @@ function face(a, tx, tz, dt, k = 10) { a.heading += angDiff(a.heading, Math.atan
 function integrate(a, dt) {
   const ox = a.x, oz = a.z, nx = ox + a.vx * dt, nz = oz + a.vz * dt;
   a.x = nx; a.z = nz;
-  collide(a, a.r * 0.8, ox, oz);
+  collide(a, a.r * 0.8, ox, oz, a.def.swim || a.def.wade ? WADE_DEPTH : 0);
   if (a.arena) {
     const dx = a.x - a.arena.x, dz = a.z - a.arena.z, d = Math.hypot(dx, dz), lim = a.arena.r - a.r * 0.5;
     if (d > lim) { a.x = a.arena.x + dx / d * lim; a.z = a.arena.z + dz / d * lim; }
   }
-  a.y = terrainSurfaceAt(a.x, a.z);
+  a.feetY = terrainSurfaceAt(a.x, a.z);
   const dx = a.x - ox, dz = a.z - oz, moved = Math.hypot(dx, dz);
   const requested = Math.hypot(a.vx, a.vz) * dt;
   // Collision push-outs should neither drive the gait nor turn an animal backwards.
@@ -1549,8 +2677,12 @@ function integrate(a, dt) {
     a.vx = dx * ratio; a.vz = dz * ratio;
     if (a.state === 'wander' && requested > 0.3 * dt && a.travel < requested * 0.15) a.wt = 0;
   }
-  if (a.travel > 0.25 * dt && !a.act && !a.dazed) {
-    const turn = angDiff(a.heading, Math.atan2(dx, dz)) * (1 - Math.exp(-dt * 8));
+  if (a.travel > 0.25 * dt && !a.act && !a.dazed && a.state !== 'dash') {
+    const travelHeading = Math.atan2(dx, dz);
+    const walkHeading = a.rig.sideways
+      ? travelHeading + (angDiff(a.heading, travelHeading) < 0 ? Math.PI / 2 : -Math.PI / 2)
+      : travelHeading;
+    const turn = angDiff(a.heading, walkHeading) * (1 - Math.exp(-dt * 8));
     a.heading += clamp(turn, -7 * dt, 7 * dt);
   }
 }
@@ -1559,7 +2691,7 @@ function aggro(a, ent) {
   a.state = 'chase'; a.target = ent; a.chaseT = 0;
   if (a.pack && !a.alerted) {
     a.alerted = true;
-    for (const o of a.pack) if (!o.removed && o !== a && !o.dazed) { o.state = 'chase'; o.target = ent; o.alerted = true; }
+    for (const o of a.pack) if (!o.removed && o !== a && !o.dazed && o.state !== 'sleep' && o.state !== 'retreat') { o.state = 'chase'; o.target = ent; o.alerted = true; }
     if (a.sp === 'wolf') { floatText(a, 'Awooo!', '#ffe36b'); for (const o of a.pack) o.buff = 6; }
   }
 }
@@ -1574,7 +2706,7 @@ function react(a, src) {
 }
 function wildThink(a, dt, t) {
   const d = a.def;
-  a.cd -= dt; a.scd -= dt; a.buff -= dt;
+  a.cd -= dt; a.scd -= dt; a.buff -= dt; a.guard -= dt;
   if (a.dazed) {
     brake(a, dt, 6);
     if (!a.boss) { a.dazedT -= dt; if (a.dazedT <= 0) { a.dazed = false; a.hp = Math.ceil(a.maxHp * 0.35); a.state = 'flee'; a.threat = P; a.wt = 6; } }
@@ -1584,6 +2716,26 @@ function wildThink(a, dt, t) {
   if (a.boss) { if (a.arena) bossThink(a, dt, t); else brake(a, dt); return; }
   const spd = d.speed * (a.slow > 0 ? 0.4 : 1) * (a.buff > 0 ? 1.2 : 1);
   switch (a.state) {
+    case 'sleep': {
+      brake(a, dt, 12);
+      a.wt -= dt;
+      const running = (keys.has('shift') || P.override?.run) && Math.hypot(P.vx, P.vz) > 1.4;
+      if (a.wt <= 0 || (running && dxz(a, P) < 6)) {
+        if (a.wt > 0) floatText(a, '!', '#ffe39e');
+        a.state = 'retreat'; a.wt = 0;
+      }
+      break;
+    }
+    case 'retreat': {
+      a.wt -= dt;
+      if (a.wt <= 0) {
+        const heading = Math.atan2(a.x - P.x, a.z - P.z) + rnd(-1.25, 1.25);
+        a.tx = a.x + Math.sin(heading) * 12; a.tz = a.z + Math.cos(heading) * 12;
+        a.wt = rnd(1.1, 2.3);
+      }
+      steer(a, a.tx, a.tz, spd * 0.49, dt, 4);
+      break;
+    }
     case 'wander': {
       a.wt -= dt;
       if (a.wt <= 0) { a.wt = rnd(2, 5); const ang = rnd(TAU), r = rnd(a.homeR); a.tx = a.home.x + Math.cos(ang) * r; a.tz = a.home.z + Math.sin(ang) * r; a.idle = Math.random() < 0.35; }
@@ -1612,6 +2764,7 @@ function wildThink(a, dt, t) {
       if (a.wt <= 0 && dd > 10) { a.state = 'wander'; a.home = { x: a.x, z: a.z }; a.wt = 0; }
       break;
     }
+    case 'guard':
     case 'tele': { brake(a, dt, 10); a.wt -= dt; if (a.wt <= 0) a.state = 'chase'; break; }
     case 'playdead': { brake(a, dt, 10); a.wt -= dt; if (a.wt <= 0) { a.state = 'flee'; a.threat = P; a.wt = 4; } break; }
     case 'chase': {
@@ -1666,6 +2819,31 @@ function wildSpecial(a, tg, d) {
       onFire: () => { if (a.removed || a.dazed || a.stun > 0) return; a.state = 'dash'; a.wt = 0.3; a.dvx = Math.sin(h) * len / 0.3; a.dvz = Math.cos(h) * len / 0.3; a.lunge = a.r; } });
     return true;
   }
+  if (a.def.strike === 'guard' && d < a.r + 1.2 && a.hp < a.maxHp * 0.8) {
+    a.scd = rnd(7, 10); a.guard = 1.55;
+    a.state = 'guard'; a.wt = 0.65;
+    floatText(a, a.def.move, '#ffe39e');
+    return true;
+  }
+  if (a.def.strike === 'toss' && d > 1.5 && d < 7) {
+    a.scd = rnd(5, 8); throwNut(a, tg, a.def.dmg * (1 + 0.15 * (a.lvl - 1)), 'wild');
+    floatText(a, a.def.move, '#ffe39e');
+    return true;
+  }
+  if (['lunge', 'dive', 'sweep', 'stun'].includes(a.def.strike) && d > a.r + 0.78 && d < a.r + 2.65) {
+    const charge = a.def.strike === 'lunge' || a.def.strike === 'dive';
+    const dur = charge ? 0.62 : 0.73, len = d + 0.62;
+    a.scd = rnd(6, 9); a.state = 'tele'; a.wt = dur + 0.25; a.heading = h; brake(a, 1, 100);
+    const area = charge ? { shape: 'line', w: a.r * 2 + 0.62, len } : { shape: 'circle', r: a.r + 2.1 };
+    telegraph({ ...area, x: a.x, z: a.z, h, dur, dmg: a.def.dmg * (1 + 0.15 * (a.lvl - 1)) * 1.12,
+      stun: a.def.strike === 'stun' ? 0.52 : 0, team: 'wild', owner: a, knock: charge ? 3.5 : 2.5,
+      onFire: () => {
+        a.lunge = a.r * 1.1;
+        if (charge) { a.state = 'dash'; a.wt = 0.24; a.dvx = Math.sin(h) * len / 0.24; a.dvz = Math.cos(h) * len / 0.24; }
+      } });
+    floatText(a, a.def.move, '#ffe39e');
+    return true;
+  }
   if (a.sp === 'skunk' && d < 4) {
     a.scd = rnd(7, 10);
     floatText(a, 'Stink Cloud!', '#c6f06a');
@@ -1685,10 +2863,21 @@ function snatch(a) {
 }
 // --------------------------------------------------------------- bosses
 const BOSS_MOVES = {
+  gator: [
+    { n: 'Jaw Snap', shape: 'cone', r: 4.5, half: 0.61, dur: 0.76, dmg: 1, range: 3 },
+    { n: 'Tail Sweep', shape: 'circle', r: 5.25, dur: 1.16, dmg: 1.2, range: 4.2, stun: 0.6, shake: 0.32 },
+    { n: 'Lunge', shape: 'line', len: 12.5, w: 3.1, dur: 0.91, dmg: 1.22, range: 10, dash: true },
+  ],
+  moose: [
+    { n: 'Antler Charge', shape: 'line', len: 19, w: 4.2, dur: 1.16, dmg: 1.32, range: 15, dash: true, shake: 0.42 },
+    { n: 'Antler Sweep', shape: 'cone', r: 6.2, half: 1.09, dur: 0.88, dmg: 1.05, range: 4.8 },
+    { n: 'Hoof Stomp', shape: 'circle', r: 6.8, dur: 1.22, dmg: 1.38, range: 5.4, stun: 0.74, shake: 0.52 },
+    { n: 'Back Kick', shape: 'cone', r: 4.5, half: 0.72, dur: 0.69, dmg: 1.14, range: 3.8, rear: true },
+  ],
   bear: [{ n: 'Swipe', shape: 'cone', r: 4.4, half: 0.9, dur: 0.85, dmg: 1, range: 3.6 }, { n: 'Swipe', shape: 'cone', r: 4.4, half: 0.9, dur: 0.75, dmg: 1, range: 3.6 },
     { n: 'Ground Slam', shape: 'circle', r: 5.8, dur: 1.3, dmg: 1.4, range: 4, self: true, stun: 0.6, shake: 0.4 }],
   lion: [{ n: 'Pounce', shape: 'line', len: 12, w: 2.6, dur: 0.95, dmg: 1.2, range: 10, dash: true }, { n: 'Swipe', shape: 'cone', r: 3.9, half: 0.9, dur: 0.7, dmg: 0.9, range: 3.3 },
-    { n: 'Mighty Roar', shape: 'circle', r: 8, dur: 1.15, dmg: 0.35, stun: 1.3, range: 6, self: true, shake: 0.3 }],
+    { n: 'Roar', shape: 'circle', r: 8, dur: 1.15, dmg: 0.35, stun: 1.3, range: 6, self: true, shake: 0.3 }],
   elephant: [{ n: 'Earthquake Stomp', shape: 'circle', r: 7.5, dur: 1.4, dmg: 1.15, range: 6.5, self: true, stun: 0.5, shake: 0.6 },
     { n: 'Trunk Sweep', shape: 'cone', r: 8.5, half: 1.15, dur: 1.05, dmg: 1, range: 7 },
     { n: 'Stampede Charge', shape: 'line', len: 22, w: 4.8, dur: 1.35, dmg: 1.35, range: 20, dash: true, shake: 0.4 }],
@@ -1737,7 +2926,7 @@ function bossThink(a, dt, t) {
     return;
   }
   const h = Math.atan2(tg.x - a.x, tg.z - a.z), k = a.enraged ? 0.72 : 1;
-  a.heading = h;
+  a.heading = h + (mv.rear ? Math.PI : 0);
   const fx = Math.sin(h), fz = Math.cos(h);
   const o = { shape: mv.shape, h, r: mv.r, half: mv.half, w: mv.w, len: mv.len, dur: mv.dur * k, dmg: a.def.dmg * mv.dmg, team: 'wild', owner: a, stun: mv.stun, knock: 6,
     x: a.x + (mv.shape === 'cone' ? fx * a.r * 0.4 : 0), z: a.z + (mv.shape === 'cone' ? fz * a.r * 0.4 : 0) };
@@ -1756,24 +2945,70 @@ function bossThink(a, dt, t) {
   if (a.enraged && a.sp === 'elephant' && mv.n === 'Earthquake Stomp' && Math.random() < 0.6) a.mi--;   // double stomp
 }
 // --------------------------------------------------------------- procedural animation
+function animalAltitude(a, dt, t, speed, curled) {
+  const r = a.rig, submerged = a.def.swim && a.feetY < WATER_Y;
+  const swimming = submerged && a.sp !== 'crab' && a.team === 'wild';
+  let lift = 0;
+  const mobile = !curled && !a.dazed && !a.capturing && !(a.ko > 0) && a.stun <= 0;
+  if (mobile) {
+    if (r.flight === 'bat') lift = 0.57 + Math.sin(t * 6 + a.id) * 0.11;
+    if (r.flight === 'owl' && speed > 0.5) lift = 0.56 + Math.sin(t * 5 + a.id) * 0.10;
+    if (r.flight === 'hop' && !submerged) {
+      const flap = Math.sin(t * 1.45 + a.id);
+      lift = speed > (a.def.speed * 0.49) ? 0.56 + Math.max(0, flap) * 0.29
+        : speed > 0.72 ? Math.max(0, flap - 0.63) * 0.83 : 0;
+    }
+  }
+  a.flight = lerp(a.flight, lift, 1 - Math.exp(-dt * 8));
+  a.y = swimming
+    ? Math.max(a.feetY, WATER_Y - a.rig.bodyY * a.scale * 0.47 + Math.sin(t * 4 + a.id) * 0.027) + a.flight
+    : a.feetY + a.flight;
+  return swimming;
+}
 const STAR_GEO = new THREE.OctahedronGeometry(1, 0), STAR_MAT = basic(0xffe14d);
 function animateAnimal(a, dt, t) {
   const r = a.rig, legH = r.bodyY * a.scale;
-  const stride = r.hop ? (a.sp === 'squirrel' ? 1.05 : 1.2) : Math.max(0.8, legH * TAU / 1.7);
+  const stride = r.stride || (r.hop ? (a.sp === 'squirrel' ? 1.05 : 1.2) : Math.max(0.82, legH * TAU / 1.7));
   a.phase = (a.phase + a.travel / stride * TAU) % TAU;
   a.gaitSpeed = lerp(a.gaitSpeed || 0, a.travel / dt, 1 - Math.exp(-dt * 13));
-  const amp = clamp(a.gaitSpeed / (legH * 3 + 0.4), 0, 1) * 0.8;
-  for (const [i, l] of r.legs.entries()) l.g.rotation.x = Math.sin(a.phase + (r.hop ? (i < 2 ? 0 : Math.PI) : l.ph)) * amp;
-  const wave = Math.sin(a.phase);
-  const lift = Math.max(0, wave);
+  const sleeping = a.state === 'sleep', curled = sleeping || a.state === 'guard', moving = !curled && !a.dazed;
+  const swimming = animalAltitude(a, dt, t, a.gaitSpeed, curled);
+  const airborne = smooth(0.08, 0.36, a.flight);
+  const amp = moving ? clamp(a.gaitSpeed / (legH * 3 + 0.4), 0, 1) * (r.sideways ? 0.38 : 0.68) : 0;
+  for (const [i, l] of r.legs.entries()) {
+    const phase = a.phase + (r.hop ? (i < 2 ? 0 : Math.PI) : l.ph);
+    const swing = Math.sin(phase) * amp, tuck = (curled ? 0.87 : airborne * 0.57);
+    l.g.rotation.x = r.sideways ? Math.cos(phase) * amp * 0.45 : swing * (1 - airborne * 0.72) - tuck;
+    if (r.sideways) l.g.rotation.z = swing * 1.37;
+    if (l.joint) l.joint.rotation.x = Math.max(0, -Math.sin(phase + 0.45)) * amp * 0.86 + tuck * 1.08;
+  }
+  for (const w of r.wings) {
+    const flap = Math.sin(t * (r.flight === 'bat' ? 25 : 17) + a.id) * 0.64;
+    const spread = r.flight === 'bat' ? smooth(0.04, 0.36, a.flight) : airborne;
+    w.g.rotation.z = lerp(r.flight === 'bat' ? -w.side * 0.76 : -w.side * 0.28, w.side * flap, spread);
+    w.g.rotation.y = lerp(w.folded, w.side * 0.14, spread);
+  }
+  const wave = Math.sin(a.phase), lift = Math.max(0, wave);
   const bob = (r.hop ? lift * lift * r.bodyY * 0.55 : Math.abs(wave) * r.bodyY * 0.07) * amp;
-  r.body.position.y = r.bodyY + bob;
+  const lean = r.arms.length ? smooth(0.6, 3.4, a.gaitSpeed) : 0;
+  const crouch = curled ? Math.max(0.045, r.bodyY * 0.43) : lean * 0.10;
+  const pulse = sleeping ? Math.sin(t * 3 + a.id) * 0.011 : 0;
+  r.body.position.y = lerp(r.body.position.y, r.bodyY + bob * (1 - airborne) * (swimming ? 0.2 : 1) - crouch + pulse, 1 - Math.exp(-dt * 13));
+  if (r.waddle) r.body.rotation.z = Math.cos(a.phase) * amp * 0.17 * (1 - airborne);
+  if (r.arms.length) {
+    r.body.rotation.x = lean * 0.94;
+    r.arms.forEach((arm, i) => { arm.rotation.x = lean * (-0.86 + Math.sin(a.phase + i * Math.PI) * 0.35); });
+  }
   const tailEnergy = clamp(a.gaitSpeed / a.def.speed, 0, 1);
   a.tailPhase = ((a.tailPhase ?? a.id) + dt * (5 + 4 * tailEnergy)) % TAU;
-  r.tailSegs.forEach((g, i) => { g.rotation.y = Math.sin(a.tailPhase + i * 0.7) * (0.18 + 0.16 * tailEnergy); });
+  r.tailSegs.forEach((g, i) => {
+    const wag = Math.sin(a.tailPhase + i * 0.7) * (0.18 + 0.16 * tailEnergy);
+    g.rotation.y = lerp(g.rotation.y, curled ? Math.min(0.86, 0.48 + i * 0.21) : wag, 1 - Math.exp(-dt * 11));
+    if (a.sp === 'gator') g.rotation.y += Math.sin(i * 0.68 + t * 12) * (a.act?.mv.n === 'Tail Sweep' ? 0.15 : 0.015);
+  });
   if (!r.tailSegs.length && r.tail) r.tail.rotation.y = Math.sin(t * 7 + a.id) * 0.3;
-  r.head.rotation.x = Math.sin(t * 1.7 + a.id) * 0.07 + (a.state === 'wind' || a.act ? 0.25 : 0);
-  r.head.rotation.y = a.idle && a.state === 'wander' ? Math.sin(t * 0.9 + a.id) * 0.4 : 0;
+  r.head.rotation.x = curled ? 0.62 : Math.sin(t * 1.7 + a.id) * 0.07 + (a.state === 'wind' || a.act ? 0.25 : 0);
+  r.head.rotation.y = curled ? 0.46 : a.idle && a.state === 'wander' ? Math.sin(t * 0.9 + a.id) * 0.4 : 0;
   r.trunk.forEach((g, i) => { g.rotation.x = r.trunkRest[i] + Math.sin(t * 1.6 + i * 0.6) * 0.1 + (a.act && a.act.mv.n === 'Trunk Sweep' ? 0.35 : 0); });
   if (r.trunk.length && a.act && a.act.mv.n === 'Trunk Sweep') r.head.rotation.y = Math.sin(a.act.t * 9) * 0.5;
   r.ears.forEach((g, i) => { g.rotation.y = (i ? -1 : 1) * (Math.sin(t * 2.2) * 0.2 + (a.engaged ? 0.35 : 0)); });
@@ -1855,7 +3090,7 @@ function updateHazards(dt) {
     o.t += dt;
     const kill = () => { scene.remove(o.g); hazards.splice(i, 1); };
     if (o.kind === 'tele') {
-      if (o.cancel || (o.owner && (o.owner.removed || o.owner.dazed || o.owner.stun > 0 || o.owner.capturing))) { kill(); continue; }
+      if (o.cancel || (o.owner && (o.owner.removed || o.owner.dazed || o.owner.stun > 0 || o.owner.capturing || o.owner.state === 'sleep' || o.owner.state === 'retreat'))) { kill(); continue; }
       const p = Math.max(0.01, Math.min(1, o.t / o.dur));
       if (o.shape === 'line') o.inner.scale.set(1, 1, p); else o.inner.scale.setScalar(p);
       if (o.t >= o.dur) {
@@ -1887,6 +3122,10 @@ function knockback(e, src, k) {
 }
 function hurtAnimal(a, dmg, src, knock = 2.5) {
   if (a.dazed || a.capturing || a.ko > 0 || a.removed) return;
+  if (a.state === 'sleep' || a.state === 'retreat') { a.state = 'wander'; a.wt = 0; }
+  if (a.team === 'wild' && !a.boss && !inActivityWindow(a.def)) {
+    a.activityGrace = simT + 9; a.offWindow = false;
+  }
   if (a.guard > 0) dmg *= 0.5;
   if (a.team === 'pal') dmg *= 0.8;
   dmg = Math.max(1, Math.round(dmg * rnd(0.9, 1.1)));
@@ -1907,6 +3146,7 @@ function dazeAnimal(a, src) {
   a.hp = 0; a.dazed = true; a.dazedT = 11; a.state = a.boss ? 'boss' : 'dazed'; a.stun = 0;
   if (a.act) { a.act.hz.cancel = true; a.act = null; }
   a.dash = null;
+  if (a.questRematch) { resolveBossRematch(a); return; }
   inc(S.stats.defeated, a.sp);
   const drops = {};
   if (Math.random() < 0.8) drops.fluff = rint(1, 2);
@@ -1917,7 +3157,7 @@ function dazeAnimal(a, src) {
   if (a.boss) {
     S.boss[a.sp] = 'defeated';
     a.engaged = false;
-    gainXP({ bear: 160, lion: 240, elephant: 360 }[a.sp]);
+    gainXP(a.def.defeatXP);
     toast(`${a.def.name} is tuckered out! Quick, throw a ball!`, 'big');
     sfx('quest'); CAM.shake = 0.5;
     for (const h of hazards) if (h.team === 'wild') h.cancel = true;
@@ -2006,7 +3246,7 @@ function catchChance(a, type) {
   const lvlF = clamp(1 + (P.lvl - a.lvl) * 0.08, 0.35, 1.3);
   let p = d.catch * BALLS[type].power * (0.26 + 0.6 * hpF + bonus) * lvlF;
   if (a.boss && !a.dazed) p *= 0.03;
-  return clamp(p, 0.02, 0.97);
+  return clamp(p + (a.state === 'sleep' ? 0.15 : 0), 0.02, 0.97);
 }
 function aimTarget() {
   const ray = viewRay();
@@ -2015,7 +3255,7 @@ function aimTarget() {
   const focal = innerHeight / (2 * Math.tan(camera.fov * Math.PI / 360));
   let best = null, nearest = Infinity;
   for (const a of animals) {
-    if (a.team !== 'wild' || a.capturing || !a.active || !a.g.visible) continue;
+    if (a.team !== 'wild' || a.capturing || a.questRematch || !a.active || !a.g.visible) continue;
     if (dxz(a, P) > THROW_RANGE) continue;
     const y = a.y + captureHeight(a), sc = toScreen(a.x, y, a.z);
     if (!sc) continue;
@@ -2028,7 +3268,7 @@ function aimTarget() {
 }
 const THROW_RANGE = 24;
 const flightTime = (dx, dz) => clamp(Math.hypot(dx, dz) / 13, 0.3, 1.1);
-const captureHeight = a => a.cy * (a.dazed ? 0.6 : 1);
+const captureHeight = a => a.cy * (a.dazed || a.state === 'sleep' ? 0.6 : 1);
 function leadTarget(a) {
   const s = throwStart();
   let x = a.x, z = a.z;
@@ -2039,7 +3279,7 @@ function leadTarget(a) {
   }
   const limit = Math.min(1, THROW_RANGE / Math.hypot(x - P.x, z - P.z));
   x = lerp(P.x, x, limit); z = lerp(P.z, z, limit);
-  return { x, y: heightAt(x, z) + captureHeight(a), z, a };
+  return { x, y: terrainSurfaceAt(x, z) + (a.y - a.feetY) + captureHeight(a), z, a };
 }
 function launchVel(sx, sy, sz, tg) {
   const dx = tg.x - sx, dy = tg.y - sy, dz = tg.z - sz, T = flightTime(dx, dz);
@@ -2072,6 +3312,7 @@ function startCapture(b, a) {
   while (k < 3 && Math.random() < per) k++;
   if (forceCapture !== null) k = forceCapture ? 3 : 0;
   Object.assign(b, { state: 'cap', a, ok: k === 3, wobbles: k === 3 ? 3 : Math.min(3, k + 1), t: 0, phase: 'suck', p0: b.p.clone(), chance: p, last: -1 });
+  b.nightCatch = atNight() && nocturnal(a);
   a.capturing = true; a.vx = a.vz = 0;
   if (P.target === a) P.target = null;
   if (a.act) { a.act.hz.cancel = true; a.act = null; }
@@ -2108,17 +3349,21 @@ function captureSuccess(b, a) {
   removeAnimal(a);
   inc(S.stats.caught, a.sp); S.stats.captures++;
   if (a.boss) S.boss[a.sp] = 'caught';
-  else respawnQueue.push({ sp: a.sp, t: 40 });
+  else if (a.managed) {
+    if (!capturedUntil.has(a.sp)) capturedUntil.set(a.sp, []);
+    capturedUntil.get(a.sp).push(simT + 40);
+  }
   gainXP(a.boss ? 200 : 10 + 6 * a.lvl, { celebrate: false });
   const p = addPal(a.sp, a.lvl);
+  recordQuestCapture(b.nightCatch);
   const where = p.role === 'party' ? 'joined your party!' : p.role === 'base' ? 'moved into the kennel.' : 'is napping in the toy box (Tab to swap).';
-  toast(`Gotcha! ${a.def.name} (Lv ${a.lvl}) ${where}`, 'big');
+  toast(`Caught! ${a.def.name} (Lv ${a.lvl}) ${where}`, 'big');
   if (P.ko <= 0 && !P.busy) P.anim.trigger('Celebrate', { mask: 'upper' });
-  if (a.sp === 'elephant') later(2.5, win);
 }
 function captureFail(b, a) {
   removeBall(b);
   a.capturing = false;
+  if (a.state === 'sleep') { a.state = 'wander'; a.wt = 0; a.activityGrace = simT + 9; a.offWindow = false; }
   a.g.visible = true; a.g.scale.setScalar(a.scale);
   burst(b.p.x, b.p.y + 0.1, b.p.z, BALLS[b.type].color, 14, 3, 0.06, 0.6);
   sfx('break');
@@ -2134,7 +3379,7 @@ function updateBalls(dt, t) {
       b.v.y += GRAV * dt;
       b.m.rotation.x += dt * 14;
       for (const a of animals) {
-        if (a.team !== 'wild' || a.capturing || !a.active) continue;
+        if (a.team !== 'wild' || a.capturing || a.questRematch || !a.active) continue;
         const dx = b.p.x - a.x, dz = b.p.z - a.z, dy = b.p.y - (a.y + captureHeight(a)), rr = a.r + 0.25;
         if (dx * dx + dz * dz < rr * rr && Math.abs(dy) < a.cy + rr) { startCapture(b, a); break; }
       }
@@ -2183,7 +3428,7 @@ function updateAim() {
     el.hidden = !sc;
     if (sc) { el.style.left = sc.x + 'px'; el.style.top = sc.y + 'px'; }
     const pc = Math.round(catchChance(tg.a, bt) * 100);
-    el.innerHTML = `${icon(bt, 1)} ${tg.a.def.name} Lv ${tg.a.lvl}: <span style="color:${pc > 60 ? '#2f8a2f' : pc > 30 ? '#c98a12' : '#d0402c'}">${pc}%</span>${tg.a.boss && !tg.a.dazed ? ' · tire it out first!' : ''}`;
+    el.innerHTML = `${icon(bt, 1)} ${tg.a.def.name} Lv ${tg.a.lvl}: <span style="color:${pc > 60 ? '#2f8a2f' : pc > 30 ? '#c98a12' : '#d0402c'}">${pc}%</span>${tg.a.state === 'sleep' ? ' · Zzz' : tg.a.boss && !tg.a.dazed ? ' · tire it out first!' : ''}`;
   } else el.hidden = true;
 }
 
@@ -2299,6 +3544,24 @@ function palSpecial(a, tg) {
     case 'bear': hurtAnimal(tg, dmg * 3, a, 4); tg.stun = Math.max(tg.stun, tg.boss ? 0.6 : 1.4); break;
     case 'lion': for (const o of wildNear(a, 8)) { o.stun = Math.max(o.stun, o.boss ? 0.8 : 2); hurtAnimal(o, dmg, a, 2); } ringBurst(a.x, a.y + 0.3, a.z, 0xffb34d, 3, 30); CAM.shake = 0.2; break;
     case 'elephant': for (const o of wildNear(a, 6.5)) { hurtAnimal(o, dmg * 2.5, a, 6); o.stun = Math.max(o.stun, o.boss ? 0.5 : 1); } ringBurst(a.x, a.y + 0.2, a.z, 0xc9a774, 3, 36); CAM.shake = 0.4; break;
+    case 'gator': case 'moose': {
+      const range = a.sp === 'gator' ? 5.0 : 6.2;
+      for (const o of wildNear(a, range)) { hurtAnimal(o, dmg * 2.25, a, 5); o.stun = Math.max(o.stun, o.boss ? 0.4 : 0.85); }
+      ringBurst(a.x, a.y + 0.2, a.z, 0xb7a289, range * 0.43, 26);
+      break;
+    }
+    default: {
+      const strike = a.def.strike;
+      if (strike === 'guard') { a.guard = 2.8; hurtAnimal(tg, dmg * 1.1, a, 2); }
+      else if (strike === 'toss') throwNut(a, tg, dmg * 1.8, 'pal');
+      else if (strike === 'sweep') for (const o of wildNear(a, 3.8)) hurtAnimal(o, dmg * 1.55, a, 5);
+      else {
+        hurtAnimal(tg, dmg * (strike === 'stun' ? 1.35 : 1.9), a, 3.4);
+        if (strike === 'stun') tg.stun = Math.max(tg.stun, tg.boss ? 0.4 : 1.1);
+      }
+      a.lunge = a.r * 1.25;
+      break;
+    }
   }
 }
 function commandPal(i) {
@@ -2563,7 +3826,7 @@ function useSpecial() {
       a.stun = Math.max(a.stun, a.boss ? 1.4 : 2.6); n++;
       floatText(a, a.boss ? 'stunned!' : pick(['…sorry', 'yikes', 'eep!']), '#d9a6ff');
     }
-    floatText(P, n ? 'Judgey Glare!' : 'Judgey Glare (at nothing)', '#d9a6ff');
+    floatText(P, n ? 'Judgey Glare!' : 'Nothing in range', '#d9a6ff');
   }
 }
 function eat() {
@@ -2620,7 +3883,7 @@ function finishGather(n) {
   }
   for (const [k, v] of Object.entries(got)) { inc(S.inv, k, v); inc(S.stats.gathered, k, v); }
   floatText(P, Object.entries(got).map(([k, v]) => `+${v} ${ITEMS[k].ball ? '🎾' : ITEMS[k].i}`).join('  '), '#ffffff');
-  if (n.type === 'treasure') toast('Buried treasure! Shiny gold nuggets!', 'big');
+  if (n.type === 'treasure') toast('Buried treasure found', 'big');
   gainXP(n.type === 'treasure' ? 20 : 3);
   sfx('gather');
   burst(n.x, heightAt(n.x, n.z) + 0.3, n.z, n.type === 'dig' || n.type === 'treasure' ? 0xa87a4a : 0x9fd86a, 10, 2.2, 0.07, 0.5);
@@ -2650,8 +3913,10 @@ function nap(s) {
   });
 }
 function talk(n) {
+  const delivery = S.sideQuests.active.find(s => s.kind === 'gather' && sideGiver(s) === n && sideDefinition(s).canDeliver);
+  if (delivery) { deliverGathering(delivery); return; }
   const q = QUESTS[S.q];
-  const line = q ? `${q.text}` : pick(['We did it! Want to go catch more pals?', 'Best. Pack. Ever.', 'I could nap for a week.']);
+  const line = q && giverOf(S.q) === n.name ? q.text : 'Check the quest log (L) for jobs from the dogs at base.';
   toast(`${n.name}: ${line}`);
   n.dog.anim.trigger('Bark', { mask: 'upper' });
   n.say = 4;
@@ -2733,7 +3998,7 @@ function updatePlayer(dt) {
   if (P.invuln > 0 && Math.random() < dt * 14) burst(P.x + rnd(-0.4, 0.4), P.y + rnd(0.2, 0.8), P.z + rnd(-0.4, 0.4), 0x9fd6ff, 1, 0.6, 0.06, 0.6, 1, 1);
   P.anim.update(dt);
   const reg = regionAt(P.x, P.z);
-  if (reg !== P.region) { P.region = reg; toast(`~ ${REGION_NAMES[reg]} ~`, 'big'); }
+  if (reg !== P.region) { P.region = reg; discoverBiome(reg); }
   if (P.target && (P.target.removed || dxz(P.target, P) > 25)) P.target = null;
 }
 function updateNPCs(dt, t) {
@@ -2754,45 +4019,243 @@ function updateNPCs(dt, t) {
 // =====================================================================================
 const C = k => S.stats.caught[k] || 0, B = k => S.stats.built[k] ? 1 : 0;
 function nearestOf(list) { let best = null, bd = 1e9; for (const o of list) { const d = dxz(o, P); if (d < bd) { bd = d; best = o; } } return best; }
+const QUEST_BIOMES = {
+  backyard: { name: 'Backyard', levels: '1–5', landmark: BASE, collar: 'Fern green', color: '#557849', species: ['squirrel', 'rabbit', 'opossum', 'raccoon', 'bat', 'hedgehog'] },
+  coast: { name: 'Saltmarsh Coast', levels: '3–7', landmark: { x: 10, z: 80 }, collar: 'Sea glass', color: '#4b8b83', species: ['seagull', 'otter', 'crab', 'heron'] },
+  forest: { name: 'Pinewood', levels: '4–9', landmark: { x: 0, z: -70 }, collar: 'Pine green', color: '#315947', species: ['fox', 'deer', 'skunk', 'wolf', 'chipmunk', 'owl'] },
+  wetlands: { name: 'Cypress Wetlands', levels: '7–12', landmark: { x: 75, z: 88 }, collar: 'Reed gold', color: '#ad8c42', species: ['turtle', 'duck', 'frog', 'beaver', 'gator'] },
+  mountains: { name: 'Granite Range', levels: '8–12', landmark: { x: 80, z: 0 }, collar: 'Slate blue', color: '#516a87', species: ['goat', 'marmot', 'cougar', 'bear'] },
+  savanna: { name: 'Golden Savanna', levels: '11–15', landmark: { x: -80, z: 0 }, collar: 'Amber', color: '#bb742e', species: ['zebra', 'meerkat', 'warthog', 'hyena', 'lion', 'elephant'] },
+  desert: { name: 'Red Rock Desert', levels: '13–17', landmark: { x: -143, z: -12 }, collar: 'Terracotta', color: '#b85f48', species: ['roadrunner', 'tortoise', 'fennec', 'scorpion', 'jackrabbit'] },
+  tundra: { name: 'Northern Tundra', levels: '14–20', landmark: { x: -26, z: -144 }, collar: 'Glacier blue', color: '#618b9e', species: ['arctichare', 'snowyowl', 'snowleopard', 'arcticfox', 'moose'] },
+};
+const QUEST_BIOME_KEYS = Object.keys(QUEST_BIOMES);
+const QUEST_NAMES = { gator: 'Old Gator', moose: 'Bull Moose', seagull: 'Seagull', turtle: 'Turtle', goat: 'Mountain Goat', zebra: 'Zebra', roadrunner: 'Roadrunner', arctichare: 'Arctic Hare' };
+const biomeName = k => REGION_NAMES[k] || QUEST_BIOMES[k].name;
+const speciesName = k => SPECIES[k]?.name || QUEST_NAMES[k] || (k[0].toUpperCase() + k.slice(1));
+const biomeTarget = k => QUEST_BIOMES[k].landmark;
+const wildTarget = predicate => nearestOf(animals.filter(a => a.team === 'wild' && !a.capturing && !a.questRematch && predicate(a)));
+function biomeQuest(id, region, sp, balls) {
+  return { id, get title() { return `Explore ${biomeName(region)}`; },
+    get text() { return `Discover ${biomeName(region)} and catch a ${speciesName(sp)}. Look for it ${SPECIES[sp].active === 'dusk' ? 'at dawn, dusk or night' : 'during the day'}. Wildlife levels ${QUEST_BIOMES[region].levels}.`; },
+    goal: () => [Number(!!S.discovered[region]) + Number(!!SPECIES[sp] && C(sp) > 0), 2],
+    target: () => (S.discovered[region] && wildTarget(a => a.sp === sp)) || biomeTarget(region), items: balls };
+}
+function bossQuest(id, sp, catchIt, tip) {
+  return { id, get title() { return `${catchIt ? 'Catch' : 'Defeat'} ${speciesName(sp)}`; },
+    get text() { return `${catchIt ? 'Throw a ball at the tuckered-out' : 'Find and defeat the'} ${speciesName(sp)}${ARENAS[sp]?.name ? ` at ${ARENAS[sp].name}` : ''}. ${tip}`; },
+    goal: () => [Number(!!SPECIES[sp] && (catchIt ? S.boss[sp] === 'caught' : !!S.boss[sp])), 1],
+    target: () => ARENAS[sp] || biomeTarget(sp === 'gator' ? 'wetlands' : sp === 'moose' ? 'tundra' : SPECIES[sp]?.region || 'backyard') };
+}
 const QUESTS = [
-  { title: 'Stick collector', text: 'Every good base starts with sticks. Fetch 5 sticks: walk up to a pile and press E.', goal: () => [S.stats.gathered.stick || 0, 5], target: () => nearestOf(nodes.filter(n => n.avail && n.type === 'sticks')) },
-  { title: 'Rocks and grass', text: 'Now 4 stones and 6 grass fiber (the tall pale grass tufts).', goal: () => [Math.min(S.stats.gathered.stone || 0, 4) + Math.min(S.stats.gathered.fiber || 0, 6), 10],
+  { id: 'sticks', title: 'Stick collector', text: 'Gather 5 sticks. Walk up to a stick pile and press E.', goal: () => [S.stats.gathered.stick || 0, 5], target: () => nearestOf(nodes.filter(n => n.avail && n.type === 'sticks')) },
+  { id: 'stone-fiber', title: 'Stone and fiber', text: 'Gather 4 stones and 6 grass fiber from the tall pale grass tufts.', goal: () => [Math.min(S.stats.gathered.stone || 0, 4) + Math.min(S.stats.gathered.fiber || 0, 6), 10],
     target: () => nearestOf(nodes.filter(n => n.avail && ((S.stats.gathered.stone || 0) < 4 ? n.type === 'stones' : n.type === 'fiber'))) },
-  { title: 'Build a workbench', text: 'Press B, pick the Workbench, walk to a nice spot near home and press E to build it.', goal: () => [B('workbench'), 1], target: () => BASE },
-  { title: 'Tennis time', text: 'Press E at the workbench and craft 4 Tennis Balls.', goal: () => [Math.min(S.stats.crafted.tennis || 0, 4), 4], target: () => structuresOf('workbench')[0] },
-  { title: 'Catch a squirrel', text: 'Tire a squirrel out with J or left click. Hold right mouse or R to aim, then release or left click to throw.', goal: () => [Math.min(C('squirrel'), 1), 1],
-    target: () => nearestOf(animals.filter(a => a.sp === 'squirrel' && a.team === 'wild')) },
-  { title: 'Home comforts', text: 'Build a Campfire (heals you) and a Dog Bed (nap to save; you wake up there).', goal: () => [B('campfire') + B('bed'), 2], target: () => BASE },
-  { title: 'Backyard buddies', text: 'Catch 2 more backyard critters: squirrels, rabbits, opossums or raccoons.', goal: () => [Math.min(C('rabbit') + C('opossum') + C('raccoon') + Math.max(0, C('squirrel') - 1), 2), 2],
+  { id: 'workbench', title: 'Build a workbench', text: 'Press B, pick the Workbench, walk to a clear spot near home and press E to build it.', goal: () => [B('workbench'), 1], target: () => BASE },
+  { id: 'tennis', title: 'Craft Tennis Balls', text: 'Press E at the workbench and craft 4 Tennis Balls.', goal: () => [Math.min(S.stats.crafted.tennis || 0, 4), 4], target: () => structuresOf('workbench')[0] },
+  { id: 'squirrel', title: 'Catch a squirrel', text: 'Tire a squirrel out with J or left click. Hold right mouse or R to aim, then release or left click to throw.', goal: () => [Math.min(C('squirrel'), 1), 1],
+    target: () => wildTarget(a => a.sp === 'squirrel') || BASE },
+  { id: 'campfire-bed', title: 'Build a campfire and bed', text: 'Build a Campfire for healing and a Dog Bed for napping, saving and respawning.', goal: () => [B('campfire') + B('bed'), 2], target: () => BASE },
+  { id: 'backyard-catches', title: 'Catch backyard wildlife', text: 'Catch 2 more backyard animals.', goal: () => [Math.min(QUEST_BIOMES.backyard.species.reduce((n, sp) => n + C(sp), 0) - Math.min(C('squirrel'), 1), 2), 2],
     target: () => nearestOf(animals.filter(a => a.team === 'wild' && a.def.region === 'backyard')) },
-  { title: 'Put them to work', text: 'Build a Kennel and a Storage Chest, then open your pack (Tab) and send a pal to the Base.', goal: () => [B('kennel') + B('chest') + (S.pals.some(p => p.role === 'base') ? 1 : 0), 3], target: () => BASE },
-  { title: 'Into the forest', text: 'Head north into the Whispering Forest and catch a Fox. Craft Fuzzy Balls (level 4) for tougher animals.', goal: () => [Math.min(C('fox'), 1), 1],
-    target: () => nearestOf(animals.filter(a => a.sp === 'fox' && a.team === 'wild')) || { x: 0, z: -70 } },
-  { title: 'Buried treasure', text: 'Sniff out 2 buried treasures: red X marks in the forest, mountains and savanna.', goal: () => [Math.min(S.stats.treasure, 2), 2], target: () => nearestOf(nodes.filter(n => n.avail && n.type === 'treasure')) },
-  { title: 'Squeaky business', text: 'At level 6, build a Ball Workshop (needs bones and gold), then craft 2 Squeaky Balls.', goal: () => [B('workshop') + Math.min(S.stats.crafted.squeaky || 0, 2), 3], target: () => structuresOf('workbench')[0] || BASE },
-  { title: 'The Grumpy Bear', text: 'Climb east into the Grumpy Mountains and tucker out the Bear. Red zones are warnings: step out before they fill up!', goal: () => [S.boss.bear ? 1 : 0, 1], target: () => ARENAS.bear },
-  { title: 'Bear hug', text: 'The Bear is tuckered out! Throw a ball at it. Squeaky Balls work best.', goal: () => [S.boss.bear === 'caught' ? 1 : 0, 1], target: () => ARENAS.bear },
-  { title: 'Sunny the Lion', text: 'Cross west into the Sunny Savanna and tucker out Sunny the Lion at Pride Rock. Catch it too if you like!', goal: () => [S.boss.lion ? 1 : 0, 1], target: () => ARENAS.lion },
-  { title: 'Solid gold', text: 'Craft a Golden Ball (level 9, needs the Ball Workshop and 2 gold).', goal: () => [Math.min(S.stats.crafted.golden || 0, 1), 1], target: () => structuresOf('workshop')[0] || BASE },
-  { title: 'The Great Elephant', text: 'The biggest animal of all waits at the Watering Hole. Bring your best pack and tucker it out!', goal: () => [S.boss.elephant ? 1 : 0, 1], target: () => ARENAS.elephant },
-  { title: 'The biggest catch', text: 'The Great Elephant is tuckered out. Throw your Golden Ball!', goal: () => [S.boss.elephant === 'caught' ? 1 : 0, 1], target: () => ARENAS.elephant },
+  { id: 'base-worker', title: 'Set up base work', text: 'Build a Kennel and a Storage Chest, then open your pack (Tab) and assign a pal to the Base.', goal: () => [B('kennel') + B('chest') + (S.pals.some(p => p.role === 'base') ? 1 : 0), 3], target: () => BASE },
+  biomeQuest('coast', 'coast', 'seagull', { fuzzy: 2 }),
+  biomeQuest('pinewood', 'forest', 'fox', { bone: 1 }),
+  { id: 'treasure', title: 'Find buried treasure', text: 'Find 2 buried treasures at red X marks, then dig them up with E.', goal: () => [Math.min(S.stats.treasure, 2), 2], target: () => nearestOf(nodes.filter(n => n.avail && n.type === 'treasure')) },
+  { id: 'squeaky', title: 'Craft Squeaky Balls', text: 'At level 6, build a Ball Workshop using bones and gold, then craft 2 Squeaky Balls.', goal: () => [B('workshop') + Math.min(S.stats.crafted.squeaky || 0, 2), 3], target: () => structuresOf('workshop')[0] || BASE },
+  biomeQuest('granite', 'mountains', 'goat', { squeaky: 2 }),
+  bossQuest('bear-defeat', 'bear', false, 'Step out of red warning zones before they fill up, and dodge its ground slam.'),
+  bossQuest('bear-catch', 'bear', true, 'Try a Squeaky Ball.'),
+  biomeQuest('wetlands', 'wetlands', 'turtle', { squeaky: 2 }),
+  bossQuest('gator-defeat', 'gator', false, 'Bring your pack and stay clear of its tail.'),
+  bossQuest('gator-catch', 'gator', true, 'Try a Squeaky Ball.'),
+  biomeQuest('savanna', 'savanna', 'zebra', { squeaky: 2 }),
+  bossQuest('lion-defeat', 'lion', false, 'You can also catch the lion once it is tuckered out.'),
+  biomeQuest('desert', 'desert', 'roadrunner', { gold: 2 }),
+  { id: 'golden', title: 'Craft a Golden Ball', text: 'At level 9, use the Ball Workshop and 2 gold nuggets to craft a Golden Ball.', goal: () => [Math.min(S.stats.crafted.golden || 0, 1), 1], target: () => structuresOf('workshop')[0] || BASE },
+  bossQuest('elephant-defeat', 'elephant', false, 'Bring your strongest pals and watch for the stampede.'),
+  bossQuest('elephant-catch', 'elephant', true, 'Use a Golden Ball.'),
+  biomeQuest('tundra', 'tundra', 'arctichare', { golden: 2 }),
+  bossQuest('moose-defeat', 'moose', false, 'Bring your strongest pals and watch for its charge.'),
+  bossQuest('moose-catch', 'moose', true, 'Use a Golden Ball to finish the main story.'),
 ];
+const V1_QUEST_IDS = ['sticks', 'stone-fiber', 'workbench', 'tennis', 'squirrel', 'campfire-bed', 'backyard-catches', 'base-worker', 'pinewood',
+  'treasure', 'squeaky', 'bear-defeat', 'bear-catch', 'lion-defeat', 'golden', 'elephant-defeat', 'elephant-catch', 'tundra'];
+function savedQuestIndex(data) {
+  let id = data.v === 1 ? V1_QUEST_IDS[clamp(data.q || 0, 0, V1_QUEST_IDS.length - 1)] : data.questId;
+  if (id === 'complete') return QUESTS.length;
+  // Granite Range and the Grizzly (lv 10) now come before Cypress Wetlands and Old Gator (lv 13).
+  // A save made inside the wetlands block under the old order resumes at the Granite step instead of skipping it.
+  if (data.v === 2 && ['wetlands', 'gator-defeat', 'gator-catch'].includes(id) && data.boss?.bear !== 'caught') id = 'granite';
+  return Math.max(0, QUESTS.findIndex(q => q.id === id));
+}
 const giverOf = i => (S.npcs && S.npcs.length ? S.npcs[i % S.npcs.length].name : 'Your pack');
 function checkQuests() {
-  let guard = 0;
-  while (S.q < QUESTS.length && guard++ < 20) {
-    const [c, m] = QUESTS[S.q].goal();
+  const start = S.q;
+  while (S.q < QUESTS.length) {
+    const q = QUESTS[S.q], [c, m] = q.goal();
     if (c < m) break;
-    const reward = 25 + 12 * S.q;
+    const reward = 25 + 18 * S.q;
     const n = S.npcs?.[S.q % (S.npcs.length || 1)];
-    toast(`Quest done: ${QUESTS[S.q].title} (+${reward} XP)`, 'good');
+    toast(`Quest complete · ${q.title} · +${reward} XP`, 'good');
     sfx('quest');
     if (n) n.dog.anim.trigger('Celebrate', { mask: 'full' });
     S.q++;
     gainXP(reward);
+    for (const [item, amount] of Object.entries(q.items || {})) inc(S.inv, item, amount);
     $('quest').classList.remove('done'); void $('quest').offsetWidth; $('quest').classList.add('done');
-    if (S.q > 2) save(true);
   }
+  checkSideQuests();
+  if (start < S.q) {
+    if (S.q === QUESTS.length) win();
+    else if (S.q > 2) save(true);
+  }
+}
+
+const SIDE_LIMIT = 3;
+const BOSS_QUEST_KEYS = ['gator', 'bear', 'lion', 'elephant', 'moose'];
+const MATERIAL_REQUESTS = [ ['stick', 8, 'sticks'], ['stone', 6, 'stones'], ['fiber', 8, 'fiber'], ['berry', 6, 'berries'] ];
+const newSideQuests = () => ({ active: [], completed: {}, track: 'main' });
+const atNight = () => Math.sin((S.time - 0.25) * TAU) < 0;
+const nocturnal = a => a.def.active === 'night';
+function discoverBiome(region, announce = true) {
+  if (!QUEST_BIOMES[region] || S.discovered[region]) return;
+  S.discovered[region] = true;
+  if (!announce) return;
+  $('discoveryName').textContent = biomeName(region);
+  $('discoveryLevels').textContent = `Wildlife levels ${QUEST_BIOMES[region].levels}`;
+  $('discovery').classList.remove('show');
+  void $('discovery').offsetWidth;
+  $('discovery').classList.add('show');
+  save(true);
+}
+function collectionSpecies(region) {
+  return [...new Set([...QUEST_BIOMES[region].species, ...Object.keys(SPECIES).filter(sp => SPECIES[sp].region === region)])];
+}
+const sideGiver = s => S.npcs[s.giver];
+function sideDefinition(s) {
+  if (s.kind === 'night') return {
+    title: 'Night watch', text: 'Catch a nocturnal animal between dusk and dawn.',
+    goal: () => [s.progress || 0, 1], target: () => (atNight() && wildTarget(nocturnal)) || BASE,
+    xp: 60, items: { fuzzy: 2 },
+  };
+  if (s.kind === 'collection') {
+    const region = s.region, species = collectionSpecies(region), caught = sp => SPECIES[sp] && C(sp) > 0;
+    return { title: `${biomeName(region)} collection`, text: `Catch every species in ${biomeName(region)}.`,
+      detail: species.filter(sp => !caught(sp)).map(speciesName).join(', '), goal: () => [species.filter(caught).length, species.length],
+      target: () => wildTarget(a => species.includes(a.sp) && !caught(a.sp)) || biomeTarget(region),
+      xp: 150, items: { gold: 1 }, badge: region };
+  }
+  if (s.kind === 'explorer') return {
+    title: 'Explorer', text: 'Discover all eight biomes. Enter each one for the first time to record it.',
+    detail: QUEST_BIOME_KEYS.filter(region => !S.discovered[region]).map(biomeName).join(', '),
+    goal: () => [QUEST_BIOME_KEYS.filter(region => S.discovered[region]).length, QUEST_BIOME_KEYS.length],
+    target: () => { const next = QUEST_BIOME_KEYS.find(region => !S.discovered[region]); return next ? biomeTarget(next) : null; },
+    xp: 200, items: { golden: 2, gold: 2 },
+  };
+  if (s.kind === 'gather') {
+    const giver = sideGiver(s), have = S.inv[s.item] || 0;
+    return { title: `Gather ${s.label}`, text: `Deliver ${s.amount} ${s.label} to ${giver.name} at the base.`,
+      goal: () => [Math.min(have, s.amount), s.amount], target: () => giver,
+      canDeliver: have >= s.amount && dxz(P, giver) < 2.3, xp: 45, items: { gold: 1, bone: 1 } };
+  }
+  return { title: `${speciesName(s.sp)} rematch`, text: `Return to ${ARENAS[s.sp]?.name || biomeName(SPECIES[s.sp]?.region || 'backyard')} and defeat ${speciesName(s.sp)} again. The rematch ends when the boss is tuckered out.`,
+    goal: () => [s.progress || 0, 1], target: () => ARENAS[s.sp], xp: 180, items: { golden: 2, gold: 2 } };
+}
+function sideOffers() {
+  const { active, completed } = S.sideQuests;
+  const day = S.day, giver = (day - 1) % S.npcs.length;
+  const other = (giver + 1) % S.npcs.length;
+  const [item, amount, label] = MATERIAL_REQUESTS[(day - 1) % MATERIAL_REQUESTS.length];
+  const region = QUEST_BIOME_KEYS[(day - 1) % QUEST_BIOME_KEYS.length];
+  const available = offer => !completed[offer.id] && !active.some(s => s.id === offer.id || (s.kind === offer.kind && s.kind !== 'collection'));
+  const offers = [
+    { id: `night-${day}`, kind: 'night', giver },
+    { id: `gather-${day}`, kind: 'gather', giver: other, item, amount, label },
+    { id: 'explorer', kind: 'explorer', giver: other },
+    { id: `collection-${region}`, kind: 'collection', giver, region },
+  ].filter(available);
+  const bosses = BOSS_QUEST_KEYS.filter(sp => SPECIES[sp] && ARENAS[sp] && S.boss[sp]);
+  if (bosses.length) {
+    const sp = bosses[(day - 1) % bosses.length];
+    const rematch = { id: `rematch-${day}-${sp}`, kind: 'rematch', giver: other, sp };
+    if (available(rematch)) offers.push(rematch);
+  }
+  return offers;
+}
+function applyQuestCollar(model = P.model, region = S.collar) {
+  model.traverse(o => {
+    const material = o.material;
+    if (material?.name !== 'Collar' || !material.color) return;
+    material.userData.originalCollar ??= material.color.getHex();
+    if (region) material.color.set(QUEST_BIOMES[region].color);
+    else material.color.setHex(material.userData.originalCollar);
+  });
+}
+function syncBossRematch(s) {
+  const arena = ARENAS[s.sp], def = SPECIES[s.sp];
+  if (!arena || !def) return;
+  const boss = animals.find(a => a.sp === s.sp && a.boss);
+  if (boss?.questRematch || boss?.capturing) return;
+  if (boss) removeAnimal(boss);
+  const challenger = spawnAnimal(s.sp, def.lv[0], arena.x, arena.z, { arena });
+  challenger.state = 'boss';
+  challenger.questRematch = s.id;
+}
+function removeBossRematch(s) {
+  const challenger = animals.find(a => a.questRematch === s.id);
+  if (!challenger) return;
+  if (challenger.act) challenger.act.hz.cancel = true;
+  removeAnimal(challenger);
+  if (P.target === challenger) P.target = null;
+  if (S.boss[s.sp] !== 'defeated') return;
+  const arena = ARENAS[s.sp];
+  const original = spawnAnimal(s.sp, SPECIES[s.sp].lv[0], arena.x, arena.z, { arena });
+  original.state = 'boss';
+  original.dazed = true;
+  original.hp = 0;
+}
+function finishSideQuest(s, def) {
+  const { active, completed } = S.sideQuests;
+  active.splice(active.indexOf(s), 1);
+  completed[s.id] = true;
+  if (S.sideQuests.track === s.id) S.sideQuests.track = 'main';
+  gainXP(def.xp);
+  for (const [item, amount] of Object.entries(def.items)) inc(S.inv, item, amount);
+  if (def.badge) {
+    S.badges[def.badge] = true;
+    S.collar = def.badge;
+    applyQuestCollar();
+  }
+  toast(`Quest complete · ${def.title} · +${def.xp} XP`, 'good');
+  sfx('quest');
+  save(true);
+}
+function checkSideQuests() {
+  for (const s of [...S.sideQuests.active]) {
+    if (s.kind === 'gather') continue;
+    const def = sideDefinition(s), [count, total] = def.goal();
+    if (count >= total) finishSideQuest(s, def);
+    else if (s.kind === 'rematch') syncBossRematch(s);
+  }
+}
+function recordQuestCapture(nightCatch) {
+  if (!nightCatch) return;
+  for (const s of S.sideQuests.active) if (s.kind === 'night') s.progress = 1;
+}
+function resolveBossRematch(a) {
+  const s = S.sideQuests.active.find(s => s.id === a.questRematch);
+  if (!s) return;
+  for (const h of hazards) if (h.team === 'wild') h.cancel = true;
+  removeBossRematch(s);
+  finishSideQuest(s, sideDefinition(s));
+}
+function trackedSideQuest() { return S.sideQuests.active.find(s => s.id === S.sideQuests.track); }
+function deliverGathering(s) {
+  const def = sideDefinition(s);
+  if (!def.canDeliver) return;
+  S.inv[s.item] -= s.amount;
+  finishSideQuest(s, def);
 }
 
 // =====================================================================================
@@ -2863,7 +4326,7 @@ function updateLabels() {
     if (!sc) { el.style.display = 'none'; return; }
     el.style.display = ''; el.className = 'lab' + (a.pal ? ' pal' : '');
     const badge = a.pal ? `<span class="palBadge">${a.role === 'base' ? 'Base Pal' : 'Party Pal'}</span>` : '';
-    const tag = a.dazed ? '<div class="tag">💫 tuckered out, throw a ball!</div>' : a.state === 'playdead' ? '<div class="tag">playing dead…</div>' : a.stun > 0 ? '<div class="tag">stunned</div>' : a.slow > 0 ? '<div class="tag">slowed</div>' : '';
+    const tag = a.state === 'sleep' ? '<div class="tag">Zzz</div>' : a.dazed ? '<div class="tag">💫 tuckered out, throw a ball!</div>' : a.state === 'playdead' ? '<div class="tag">playing dead…</div>' : a.stun > 0 ? '<div class="tag">stunned</div>' : a.slow > 0 ? '<div class="tag">slowed</div>' : '';
     const hostile = a.engaged || ['chase', 'wind', 'tele', 'dash'].includes(a.state);
     const health = a.hp < a.maxHp || hostile ? `<div class="hb"><i style="width:${clamp(a.hp / a.maxHp * 100, 0, 100)}%"></i></div>` : '';
     const key = `${a.id}|${a.lvl}|${badge}|${tag}|${health}`;
@@ -2887,12 +4350,12 @@ function updateHUD() {
   if (structuresOf('campfire').some(s => dxz(s, P) < 6)) st.push('🔥 warming up');
   $('status').textContent = st.join(' · ');
   // quest
-  const q = QUESTS[S.q];
+  const side = trackedSideQuest(), q = side ? sideDefinition(side) : QUESTS[S.q];
   if (q) {
     const [c, m] = q.goal();
-    $('qGiver').textContent = `${giverOf(S.q)} says · quest ${S.q + 1}/${QUESTS.length}`;
+    $('qGiver').textContent = side ? `${sideGiver(side).name} · Side quest` : `${giverOf(S.q)} · Main story ${S.q + 1}/${QUESTS.length}`;
     $('qTitle').textContent = q.title; $('qText').textContent = q.text; $('qProg').textContent = `${Math.min(c, m)} / ${m}`;
-  } else { $('qGiver').textContent = 'All quests done'; $('qTitle').textContent = 'Free play'; $('qText').textContent = 'Catch every kind of animal and build the coziest base.'; $('qProg').textContent = `${Object.keys(S.stats.caught).length} / ${Object.keys(SPECIES).length} species caught`; }
+  } else { $('qGiver').textContent = 'Main story complete'; $('qTitle').textContent = 'Free play'; $('qText').textContent = 'Find more wildlife or take a job from the dogs at base.'; $('qProg').textContent = `${Object.keys(S.stats.caught).length} / ${Object.keys(SPECIES).length} species caught`; }
   // boss bar
   const b = activeBoss();
   $('boss').hidden = !b;
@@ -2935,7 +4398,10 @@ function buildMapBase() {
   const ctx = mapBase.getContext('2d'), img = ctx.createImageData(n, n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = -HALF + i * MAPRES, z = -HALF + j * MAPRES, y = heightAt(x, z), k = (j * n + i) * 4;
-    if (isWet(x, z)) { img.data[k] = 95; img.data[k + 1] = 196; img.data[k + 2] = 234; }
+    if (isWet(x, z)) {
+      const marsh = regionAt(x, z) === 'wetlands' && z < 135;
+      img.data[k] = marsh ? 100 : 95; img.data[k + 1] = marsh ? 151 : 196; img.data[k + 2] = marsh ? 132 : 234;
+    }
     else { groundColor(x, z, y); _c.convertLinearToSRGB(); const sh = 0.85 + clamp(y * 0.02, -0.1, 0.25); img.data[k] = _c.r * 255 * sh; img.data[k + 1] = _c.g * 255 * sh; img.data[k + 2] = _c.b * 255 * sh; }
     img.data[k + 3] = 255;
   }
@@ -2954,9 +4420,10 @@ function drawMinimap() {
   for (const s of S.structures) { const [x, y] = to(s.x, s.z); ctx.fillStyle = '#fff8ea'; ctx.strokeStyle = '#3a2a1e'; ctx.lineWidth = 1; ctx.fillRect(x - 2.5, y - 2.5, 5, 5); ctx.strokeRect(x - 2.5, y - 2.5, 5, 5); }
   for (const [sp, ar] of Object.entries(ARENAS)) {
     const [x, y] = to(ar.x, ar.z);
+    if (Math.hypot(x - W / 2, y - W / 2) > W / 2 - 9) continue;
     ctx.font = '14px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.globalAlpha = S.boss[sp] === 'caught' ? 0.4 : 1;
-    ctx.fillText(SPECIES[sp].icon, clamp(x, 10, W - 10), clamp(y, 10, W - 10));
+    ctx.fillText(SPECIES[sp]?.icon || '◇', x, y);
     ctx.globalAlpha = 1;
   }
   for (const a of animals) {
@@ -2990,7 +4457,11 @@ function drawMinimap() {
   // camera-facing compass tick
   ctx.fillStyle = '#3a2a1e'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText('N', W / 2, 9);
 }
-function questTarget() { const q = QUESTS[S.q]; const t = q && q.target && q.target(); return t ? { x: t.x, z: t.z } : null; }
+function questTarget() {
+  const side = trackedSideQuest(), q = side ? sideDefinition(side) : QUESTS[S.q];
+  const t = q?.target?.();
+  return t ? { x: t.x, z: t.z } : null;
+}
 const questArrow = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 4).rotateX(Math.PI / 2), basic(0xffd23f, { transparent: true, opacity: 0.85 }));
 scene.add(questArrow);
 function updateQuestArrow(t) {
@@ -3003,22 +4474,110 @@ function updateQuestArrow(t) {
   questArrow.rotation.y = h;
 }
 // ---- menus
-function anyModal() { return ['help', 'menu', 'craft', 'build', 'win'].some(id => !$(id).hidden); }
-function closeModals() { for (const id of ['help', 'menu', 'craft', 'build']) $(id).hidden = true; if (!S.won || $('win').hidden) paused = false; }
+const PLAY_MODALS = ['help', 'menu', 'craft', 'build', 'questLog'];
+function anyModal() { return !$('win').hidden || PLAY_MODALS.some(id => !$(id).hidden); }
+function closeModals() { for (const id of PLAY_MODALS) $(id).hidden = true; if ($('win').hidden) paused = false; }
 function openModal(id) { closeModals(); cancelPlacing(); $(id).hidden = false; paused = true; clearInput(); unlockPointer(); }
+function openQuestLog() {
+  renderQuestLog();
+  openModal('questLog');
+  $('questLog').querySelector('[data-close]').focus();
+}
+function questButton(action, id, label, disabled = false) {
+  return `<button class="act${action === 'accept' || action === 'deliver' ? '' : ' sec'}" data-quest-action="${action}" data-quest-id="${id}"${disabled ? ' disabled' : ''}>${label}</button>`;
+}
+function questCard(id, q, giver, buttons = '') {
+  const [count, total] = q.goal(), tracked = S.sideQuests.track === id;
+  const rewards = q.xp ? [`${q.xp} XP`] : [];
+  for (const [item, amount] of Object.entries(q.items || {})) {
+    const name = ITEMS[item].n;
+    rewards.push(`${amount}× ${amount === 1 ? name.replace(/s$/, '') : name}`);
+  }
+  if (q.badge) rewards.push(`${biomeName(q.badge)} badge`, `${QUEST_BIOMES[q.badge].collar} collar`);
+  return `<article class="card${tracked ? ' tracked' : ''}" data-quest="${id}"><div class="info">
+    <b>${q.title}</b>${tracked ? ' <span class="tracked-label">Tracked</span>' : ''}
+    <p class="hint">${giver} · ${Math.min(count, total)} / ${total}</p><p>${q.text}</p>
+    ${q.detail ? `<p class="hint">Remaining · ${q.detail}</p>` : ''}
+    ${rewards.length ? `<p class="hint">Reward · ${rewards.join(' · ')}</p>` : ''}</div>
+    ${buttons ? `<div class="quest-actions">${buttons}</div>` : ''}</article>`;
+}
+function renderQuestLog() {
+  const main = QUESTS[S.q], { active, track } = S.sideQuests;
+  $('mainQuestCard').innerHTML = main ? questCard('main', main, giverOf(S.q), track === 'main' ? '' : questButton('track', 'main', 'Track'))
+    : '<p class="hint">Main story complete.</p>';
+  $('sideQuestCount').textContent = `${active.length} / ${SIDE_LIMIT}`;
+  $('sideQuestDay').textContent = `· Day ${S.day}`;
+  $('activeQuestCards').innerHTML = active.map(s => {
+    const q = sideDefinition(s);
+    const buttons = (track === s.id ? questButton('track', 'main', 'Untrack') : questButton('track', s.id, 'Track'))
+      + (s.kind === 'gather' ? questButton('deliver', s.id, 'Deliver', !q.canDeliver) : '') + questButton('abandon', s.id, 'Abandon');
+    return questCard(s.id, q, sideGiver(s).name, buttons);
+  }).join('') || '<p class="hint">No active side quests.</p>';
+  $('offerQuestCards').innerHTML = sideOffers().map(s => questCard(s.id, sideDefinition(s), sideGiver(s).name,
+    questButton('accept', s.id, 'Accept', active.length >= SIDE_LIMIT))).join('') || '<p class="hint">No offers today. Check back tomorrow.</p>';
+}
+$('questLog').addEventListener('click', e => {
+  const button = e.target.closest('button[data-quest-action]');
+  if (!button) return;
+  const { questAction: action, questId: id } = button.dataset;
+  const side = S.sideQuests, s = side.active.find(q => q.id === id);
+  if (action === 'accept' && side.active.length < SIDE_LIMIT) {
+    const offer = sideOffers().find(q => q.id === id);
+    if (!offer) return;
+    side.active.push(offer);
+    checkSideQuests();
+  } else if (action === 'abandon' && s) {
+    side.active.splice(side.active.indexOf(s), 1);
+    if (side.track === id) side.track = 'main';
+    if (s.kind === 'rematch') removeBossRematch(s);
+  } else if (action === 'track' && (s || id === 'main')) side.track = id;
+  else if (action === 'deliver' && s?.kind === 'gather') deliverGathering(s);
+  else return;
+  save(true);
+  hudDirty = true;
+  renderQuestLog();
+});
 function openMenu() { renderMenu(); openModal('menu'); }
+const ACTIVITY_LABEL = {
+  day: ['☀️', 'Day'], night: ['🌙', 'Night'], dusk: ['🌗', 'Dawn, dusk and night'], any: ['🌗', 'Any time'],
+};
+const activityIcon = def => {
+  const [icon, label] = ACTIVITY_LABEL[def.active];
+  return `<span title="${label}" aria-label="${label}">${icon}</span>`;
+};
 function renderMenu() {
   const inv = Object.keys(ITEMS).filter(k => S.inv[k] > 0);
   $('invGrid').innerHTML = inv.length ? inv.map(k => `<div class="it"><span class="nm">${ITEMS[k].n}</span>${icon(k)}<small>${S.inv[k]}</small></div>`).join('') : '<p class="hint">Empty. Go sniff around!</p>';
   const st = Object.keys(S.stash).filter(k => S.stash[k] > 0);
   $('stashGrid').innerHTML = st.length ? st.map(k => `<div class="it"><span class="nm">${ITEMS[k].n}</span>${icon(k)}<small>${S.stash[k]}</small></div>`).join('') : '<p class="hint">Nothing yet.</p>';
+  $('dexCount').textContent = `${Object.keys(SPECIES).filter(sp => C(sp)).length} / ${Object.keys(SPECIES).length} caught`;
+  $('packDex').innerHTML = QUEST_BIOME_KEYS.map(region => {
+    const entries = Object.entries(SPECIES).filter(([, def]) => def.region === region);
+    return `<h4>${biomeName(region)}</h4><ul>${entries.map(([sp, def]) =>
+      `<li>${activityIcon(def)} ${def.name} <small class="hint">· ${ACTIVITY_LABEL[def.active][1]}${C(sp) ? ' · Caught' : ''}</small></li>`).join('')}</ul>`;
+  }).join('');
   $('rosterCount').textContent = `· party ${partyPals().length}/3 · base ${basePals().length}/${baseCap()}`;
+  const badges = QUEST_BIOME_KEYS.filter(k => S.badges[k]);
+  $('collectionRewards').hidden = !badges.length;
+  $('biomeBadges').textContent = badges.map(biomeName).join(' · ');
+  $('collars').innerHTML = ['default', ...badges].map(k => {
+    const b = QUEST_BIOMES[k], selected = (S.collar || 'default') === k;
+    return `<button class="act${selected ? '' : ' sec'}" data-collar="${k}" aria-pressed="${selected}">${b ? `<span class="collar-swatch" style="background:${b.color}"></span>${b.collar}` : 'Original'}</button>`;
+  }).join('');
   $('roster').innerHTML = S.pals.length ? S.pals.map(p => {
     const d = SPECIES[p.sp];
-    return `<div class="card"><span class="ic">${d.icon}</span><div class="info"><b>${d.name}</b> Lv ${p.lvl}<br><span class="hint">Move: ${d.move} · Work: ${d.work}</span><div class="bar"><span style="width:${clamp(p.hp / p.maxHp * 100, 0, 100)}%"></span></div></div>
+    return `<div class="card"><span class="ic">${d.icon}</span><div class="info"><b>${d.name}</b> Lv ${p.lvl} ${activityIcon(d)}<br><span class="hint">Move: ${d.move} · Work: ${d.work}</span><div class="bar"><span style="width:${clamp(p.hp / p.maxHp * 100, 0, 100)}%"></span></div></div>
       <div class="seg">${['party', 'base', 'rest'].map(r => `<button data-pal="${p.id}" data-role="${r}" class="${p.role === r ? 'on' : ''}">${{ party: 'Follow', base: 'Base', rest: 'Rest' }[r]}</button>`).join('')}</div></div>`;
   }).join('') : '<p class="hint">No pals yet. Tire out an animal, then aim with right mouse or R and throw a ball!</p>';
 }
+$('collars').addEventListener('click', e => {
+  const key = e.target.closest('[data-collar]')?.dataset.collar;
+  if (key !== 'default' && !S.badges[key]) return;
+  S.collar = key === 'default' ? null : key;
+  applyQuestCollar();
+  save(true);
+  renderMenu();
+});
 $('roster').addEventListener('click', e => {
   const b = e.target.closest('button[data-pal]');
   if (!b) return;
@@ -3050,6 +4609,7 @@ function closeWin() { $('win').hidden = true; paused = false; }
 $('keepPlaying').addEventListener('click', closeWin);
 function win() {
   S.won = true;
+  $('winTitle').textContent = `${speciesName('moose')} joined the pack!`;
   $('winText').innerHTML = `${P.name} and the pack did it in ${Math.round(S.playT / 60)} minutes!<br>Level ${P.lvl} · ${S.pals.length} pals · ${S.stats.captures} catches · ${S.structures.length} things built.<br><br>Merry Christmas from Flynn, Gus and Winnie! 🎄`;
   openModal('win');
   save(true);
@@ -3061,12 +4621,13 @@ function win() {
 const SAVE_KEY = 'pack-and-ball-save-v1';
 function save(silent) {
   if (S.mode !== 'play') return;
-  const data = { v: 1, dog: P.name, lvl: P.lvl, xp: P.xp, hp: P.hp, x: P.x, z: P.z, inv: S.inv, stash: S.stash, q: S.q, boss: S.boss, time: S.time, day: S.day,
+  const data = { v: 2, dog: P.name, lvl: P.lvl, xp: P.xp, hp: P.hp, x: P.x, z: P.z, inv: S.inv, stash: S.stash, questId: QUESTS[S.q]?.id || 'complete', boss: S.boss, time: S.time, day: S.day,
     stats: S.stats, respawn: S.respawn, won: S.won, playT: S.playT, ballSel: S.ballSel,
+    sideQuests: S.sideQuests, discovered: S.discovered, badges: S.badges, collar: S.collar,
     structures: S.structures.map(s => ({ t: s.t, x: s.x, z: s.z, rot: s.rot })), pals: S.pals.map(p => ({ sp: p.sp, lvl: p.lvl, hp: p.hp, role: p.role })) };
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); if (!silent) toast('Game saved.'); } catch (e) { }
 }
-function loadSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); return d && d.v === 1 ? d : null; } catch (e) { return null; } }
+function loadSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY)); return d && (d.v === 1 || d.v === 2) ? d : null; } catch (e) { return null; } }
 
 // =====================================================================================
 // Day / night, world upkeep
@@ -3118,12 +4679,8 @@ function upkeep(dt, t) {
       if (!n.avail) { n.respawn -= 0.4; if (n.respawn <= 0 && Math.hypot(n.x - P.x, n.z - P.z) > 12) n.avail = true; }
       n.mesh.visible = n.avail && Math.abs(n.x - P.x) < 75 && Math.abs(n.z - P.z) < 75;
     }
-    for (const ch of chunks.values()) {
-      const d = Math.hypot(ch.group.userData.cx - P.x, ch.group.userData.cz - P.z) - CH * 0.71;
-      ch.group.visible = d < 170;
-      ch.near.visible = d < 60;
-    }
-    for (let i = respawnQueue.length - 1; i >= 0; i--) { respawnQueue[i].t -= 0.4; if (respawnQueue[i].t <= 0) { spawnWild(respawnQueue[i].sp); respawnQueue.splice(i, 1); } }
+    cullLandscape(P.x, P.z);
+    maintainWildlife();
   }
   // campfires: flicker, light, healing
   let nearest = null, nd = 1e9;
@@ -3160,16 +4717,30 @@ function simulate(dt) {
   updatePlayer(dt);
   for (let i = animals.length - 1; i >= 0; i--) {
     const a = animals[i];
-    const d = Math.abs(a.x - P.x) + Math.abs(a.z - P.z);
-    a.active = !!a.pal || d < 120 || (a.boss && d < 170);
+    const d2 = (a.x - P.x) ** 2 + (a.z - P.z) ** 2;
+    a.active = !!a.pal || d2 < WILDLIFE_VISIBLE ** 2 || (a.boss && a.engaged);
     if (!a.capturing) a.g.visible = a.active && !(a.ko > 0);
-    if (!a.active) continue;
-    a.slow -= dt;
-    if (a.capturing) continue;
-    if (a.team === 'wild') wildThink(a, dt, simT); else palThink(a, dt, simT);
+    if (!a.active || a.capturing) { a.farTime = 0; continue; }
+    if (a.managed) {
+      const distant = d2 > 34 ** 2;
+      if (distant && !a.distantMesh) {
+        a.distantMesh = distantWildlifeMesh(a.sp);
+        a.g.add(a.distantMesh);
+      }
+      a.rig.root.visible = !distant;
+      if (a.distantMesh) a.distantMesh.visible = distant;
+    }
+    const elapsed = dt + (a.farTime || 0);
+    if (a.team === 'wild' && !a.engaged && d2 >= 42 ** 2 && elapsed < 0.16) {
+      a.farTime = elapsed;
+      continue;
+    }
+    a.farTime = 0;
+    a.slow -= elapsed;
+    if (a.team === 'wild') wildThink(a, elapsed, simT); else palThink(a, elapsed, simT);
     if (a.removed) continue;
-    integrate(a, dt);
-    animateAnimal(a, dt, simT);
+    integrate(a, elapsed);
+    animateAnimal(a, elapsed, simT);
   }
   updateHazards(dt);
   updateProjs(dt);
@@ -3214,12 +4785,18 @@ function titleUpdate(dt) {
 let hoverDog = null;
 const clock = new THREE.Clock();
 function renderWorld() {
-  if (effect) { effect.render(scene, camera); return; }
+  const night = -Math.sin((S.time - 0.25) * TAU);
+  const glow = smooth(-126, -138, P.z) * smooth(0.18, 0.79, night);
+  skyUniforms.aurora.value = glow;
+  skyUniforms.skyTime.value = windTime.value = waterTime.value = clock.elapsedTime;
+  landscapeSky.visible = !CLASSIC_LOOK || glow > 0.005;
   landscapeSky.position.copy(camera.position);
-  windTime.value = clock.elapsedTime;
+  if (effect) { effect.render(scene, camera); return; }
   renderer.render(scene, camera);
 }
+let manualVerify = false;
 renderer.setAnimationLoop(() => {
+  if (manualVerify) return;
   const elapsed = clock.getDelta(), dt = Math.min(elapsed, 0.05);
   fpsN++; fpsT += elapsed; if (fpsT > 1) { fps = Math.round(fpsN / fpsT); fpsN = 0; fpsT = 0; }
   if (S.mode === 'title') titleUpdate(dt);
@@ -3306,6 +4883,7 @@ addEventListener('keydown', e => {
   }
   if (!$('win').hidden) return;
   if ((k === 'tab' || k === 'i') && !e.repeat) { if (!$('menu').hidden) closeModals(); else openMenu(); return; }
+  if (k === 'l' && !e.repeat) { if (!$('questLog').hidden) closeModals(); else openQuestLog(); return; }
   if (k === 'h' && !e.repeat) { if (!$('help').hidden) closeModals(); else openModal('help'); return; }
   if (k === 'b' && !e.repeat) { if (placing) { cancelPlacing(); return; } if (!$('build').hidden) closeModals(); else openBuild(); return; }
   if (anyModal()) return;
@@ -3390,7 +4968,7 @@ function showTitle() {
   $('title').hidden = false; $('hud').hidden = true;
   const sv = loadSave();
   $('continueBtn').hidden = !sv;
-  if (sv) $('continueBtn').textContent = `Continue as ${sv.dog} (Lv ${sv.lvl}, quest ${Math.min(sv.q + 1, QUESTS.length)})`;
+  if (sv) $('continueBtn').textContent = `Continue as ${sv.dog} (Lv ${sv.lvl}, quest ${Math.min(savedQuestIndex(sv) + 1, QUESTS.length)})`;
   $('dogCards').innerHTML = DOG_ORDER.map((n, i) => {
     const d = DOGS[n];
     return `<button class="dogcard" data-dog="${n}"><h2>${n} <kbd>${i + 1}</kbd></h2><p>${d.blurb}</p>
@@ -3411,6 +4989,8 @@ function newGame(name) {
   startGame(name, null);
 }
 function resetWorld() {
+  capturedUntil.clear();
+  cullT = 0;
   for (const a of [...animals]) removeAnimal(a);
   for (const s of S.structures) scene.remove(s.mesh);
   for (const h of hazards) scene.remove(h.g);
@@ -3421,7 +5001,9 @@ function resetWorld() {
 function startGame(name, data) {
   resetWorld();
   Object.assign(S, { inv: {}, stash: {}, structures: [], pals: [], q: 0, boss: {}, time: 0.3, day: 1, ballSel: 'tennis', won: false, respawn: null, playT: 0,
+    sideQuests: newSideQuests(), discovered: {}, badges: {}, collar: null,
     stats: { gathered: {}, crafted: {}, built: {}, caught: {}, defeated: {}, treasure: 0, captures: 0 } });
+  $('discovery').classList.remove('show');
   P.name = name;
   const d = dogs[name];
   P.root = d.root; P.lunge = d.lunge; P.model = d.model; P.anim = d.anim; P.h = d.h; P.r = 0.3 * SIZE[name];
@@ -3429,14 +5011,24 @@ function startGame(name, data) {
   // the other two dogs stay home and hand out quests
   S.npcs = DOG_ORDER.filter(n => n !== name).map((n, i) => ({ name: n, dog: dogs[n], x: BASE.x + (i ? 2.6 : -2.6), z: BASE.z - 1, heading: 0 }));
   for (const n of S.npcs) {
+    applyQuestCollar(n.dog.model, null);
     n.dog.root.position.set(n.x, heightAt(n.x, n.z), n.z);
     n.dog.anim.release(0); n.dog.anim.play('Move', { fade: 0 }); n.dog.anim.trigger('Sit', { mask: 'full' });
     if (!n.obs) n.obs = addObstacle(n.x, n.z, 0.45, 'npc');
   }
   d.anim.release(0); d.anim.play('Move', { fade: 0 });
   if (data) {
-    Object.assign(S, { inv: data.inv || {}, stash: data.stash || {}, q: data.q || 0, boss: data.boss || {}, time: data.time ?? 0.3, day: data.day || 1, stats: Object.assign(S.stats, data.stats || {}),
+    Object.assign(S, { inv: data.inv || {}, stash: data.stash || {}, q: savedQuestIndex(data), boss: data.boss || {}, time: data.time ?? 0.3, day: data.day || 1, stats: Object.assign(S.stats, data.stats || {}),
       respawn: data.respawn || null, won: !!data.won, playT: data.playT || 0, ballSel: data.ballSel || 'tennis' });
+    Object.assign(S.sideQuests, data.sideQuests || {});
+    Object.assign(S.discovered, data.discovered || {});
+    Object.assign(S.badges, data.badges || {});
+    S.collar = S.badges[data.collar] ? data.collar : null;
+    if (data.v === 1) {
+      discoverBiome('backyard', false);
+      // Old saves established visits through catches and boss encounters.
+      for (const [sp, def] of Object.entries(SPECIES)) if (C(sp) || S.boss[sp]) discoverBiome(def.region, false);
+    }
     P.lvl = data.lvl || 1; P.xp = data.xp || 0;
     for (const s of data.structures || []) placeStructure(s.t, s.x, s.z, s.rot, true);
     for (const p of data.pals || []) { const q = addPal(p.sp, p.lvl, p.role); q.hp = Math.min(q.maxHp, p.hp ?? q.maxHp); }
@@ -3445,6 +5037,7 @@ function startGame(name, data) {
   recalcStats();
   P.hp = data && data.hp > 0 ? Math.min(P.maxHp, data.hp) : P.maxHp;
   P.y = heightAt(P.x, P.z); P.region = regionAt(P.x, P.z);
+  applyQuestCollar();
   populate();
   syncPals();
   for (const p of S.pals) if (p.ent && p.hp > 0) p.ent.hp = p.hp;
@@ -3452,6 +5045,8 @@ function startGame(name, data) {
   CAM.yaw = 0; CAM.pitch = 0.38; CAM.aim = 0; CAM.t.set(P.x, P.y + 0.6, P.z);
   S.mode = 'play'; paused = false;
   $('title').hidden = true; $('hud').hidden = false;
+  discoverBiome(P.region, !data);
+  if (data?.v === 1) save(true);
   hudDirty = true; hotKey = '';
   if (!data && !VERIFY) openModal('help');
   toast(data ? `Welcome back, ${name}!` : `${S.npcs[0].name} and ${S.npcs[1].name} are counting on you, ${name}!`, 'big');
@@ -3472,7 +5067,8 @@ if (VERIFY) {
         inventory: { ...S.inv }, stash: { ...S.stash },
         party: partyPals().map(p => ({ id: p.id, species: p.sp, level: p.lvl, hp: Math.round(p.hp), maxHp: p.maxHp, ko: !!(p.ent && p.ent.ko > 0), entity: p.ent?.id })),
         pals: S.pals.map(p => ({ id: p.id, species: p.sp, level: p.lvl, role: p.role })),
-        quest: q ? { index: S.q, title: q.title, progress: q.goal() } : { index: S.q, title: 'all done' }, questsTotal: QUESTS.length,
+        quest: q ? { index: S.q, id: q.id, title: q.title, progress: q.goal() } : { index: S.q, id: 'complete', title: 'all done' }, questsTotal: QUESTS.length,
+        sideQuests: S.sideQuests, discovered: S.discovered, badges: S.badges, collar: S.collar, questTarget: S.mode === 'play' ? questTarget() : null,
         structures: S.structures.map(s => s.t), boss: { ...S.boss },
         bossActive: (b => b ? { species: b.sp, hp: Math.round(b.hp), maxHp: b.maxHp, dazed: b.dazed, enraged: !!b.enraged } : null)(activeBoss()),
         animalsNearby: animals.filter(a => a.team === 'wild' && dxz(a, P) < 30).map(a => ({ id: a.id, species: a.sp, level: a.lvl, hp: Math.round(a.hp), maxHp: a.maxHp, state: a.state, dazed: a.dazed, dist: +dxz(a, P).toFixed(1) })).sort((a, b) => a.dist - b.dist),
@@ -3484,21 +5080,28 @@ if (VERIFY) {
     give(item, n = 1) { if (typeof item === 'object') { for (const [k, v] of Object.entries(item)) inc(S.inv, k, v); } else inc(S.inv, item, n); hudDirty = true; return { ...S.inv }; },
     setLevel(l) { P.lvl = l; P.xp = 0; recalcStats(); P.hp = P.maxHp; return P.lvl; },
     teleport(x, z) {
-      if (typeof x === 'string') { const t = { base: BASE, forest: { x: 0, z: -70 }, mountains: { x: 80, z: 0 }, savanna: { x: -80, z: 0 }, ...ARENAS }[x]; const off = ARENAS[x] ? ARENAS[x].r + 6 : 0; const h = ARENAS[x] ? Math.atan2(BASE.x - t.x, BASE.z - t.z) : 0; x = t.x + Math.sin(h) * off; z = t.z + Math.cos(h) * off; }
+      if (typeof x === 'string') {
+        const arena = ARENAS[x];
+        const sites = { base: BASE, backyard: BASE, forest: { x: 0, z: -70 }, mountains: { x: 80, z: 0 }, savanna: { x: -80, z: 0 },
+          coast: { x: 10, z: 80 }, wetlands: { x: 75, z: 88 }, desert: { x: -143, z: -12 }, tundra: { x: 16, z: -150 } };
+        const t = arena || sites[x], off = arena ? arena.r + 6 : 0;
+        const h = Math.atan2(BASE.x - t.x, BASE.z - t.z);
+        x = t.x + Math.sin(h) * off; z = t.z + Math.cos(h) * off;
+      }
       P.x = x; P.z = z; P.y = heightAt(x, z); P.vx = P.vz = 0;
+      cullLandscape(x, z);
       for (const p of partyPals()) if (p.ent) { p.ent.x = x + rnd(-1.5, 1.5); p.ent.z = z + rnd(-1.5, 1.5); }
       CAM.t.set(P.x, P.y + 0.6, P.z);
       return { x, z };
     },
     spawn(sp, o = {}) { const ang = o.ang ?? rnd(TAU), d = o.dist ?? 3; const a = spawnAnimal(sp, o.lvl ?? SPECIES[sp].lv[0], o.x ?? P.x + Math.sin(ang) * d, o.z ?? P.z + Math.cos(ang) * d, { homeR: 4 }); return a.id; },
-    step(sec = 1, input) {
+    step(sec = 1, input, draw = true) {
       const dt = 1 / 30;
       if (input) P.override = input;
       for (let i = 0; i < Math.round(sec / dt); i++) { if (S.mode === 'play' && !paused) simulate(dt); updateCamera(dt); }
       P.override = null;
       hudDirty = true;
-      frameUI(1 / 60);
-      renderWorld();
+      if (draw) { frameUI(1 / 60); renderWorld(); }
       return this.status();
     },
     face(id) { const a = typeof id === 'object' ? id : findA(id); if (a) { P.heading = Math.atan2(a.x - P.x, a.z - P.z); CAM.yaw = P.heading + Math.PI; } return !!a; },
@@ -3515,7 +5118,35 @@ if (VERIFY) {
     selectBuild: startPlacing,
     animalMotion(id) {
       const a = findA(id);
-      return a && { x: a.x, z: a.z, heading: a.heading, lift: (a.rig.body.position.y - a.rig.bodyY) * a.scale, state: a.state };
+      return a && { x: a.x, y: a.y, z: a.z, heading: a.heading, lift: (a.rig.body.position.y - a.rig.bodyY) * a.scale,
+        phase: a.phase, legs: a.rig.legs.map(l => [l.g.rotation.x, l.g.rotation.z, l.joint?.rotation.x || 0]),
+        wings: a.rig.wings.map(w => w.g.rotation.z), flight: a.flight, state: a.state, hp: a.hp, dazed: a.dazed,
+        capturing: !!a.capturing, visible: a.g.visible, speed: a.gaitSpeed || 0 };
+    },
+    cueWalk(id, x, z) {
+      const a = findA(id);
+      if (!a || a.boss) return false;
+      a.tx = x; a.tz = z; a.state = 'wander'; a.idle = false; a.wt = 4;
+      return true;
+    },
+    manual(on = true) { manualVerify = on; clock.getDelta(); },
+    inspectAnimal(id, heading = -0.55) {
+      const a = findA(id);
+      if (!a || !manualVerify) return false;
+      a.g.rotation.y = heading;
+      const box = new THREE.Box3().setFromObject(a.g, true);
+      const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+      const span = Math.max(size.x, size.y * 1.14, size.z);
+      const originalCamera = camera.position.clone(), originalRotation = camera.quaternion.clone();
+      camera.position.copy(center).addScaledVector(new THREE.Vector3(0.56, 0.27, 0.78), 1.58 * span);
+      camera.lookAt(center);
+      const otherActors = [pMesh, questArrow, ...hazards.map(h => h.g), ...animals.filter(e => e !== a).map(e => e.g), ...Object.values(dogs).map(d => d.root)];
+      const visible = otherActors.map(g => g.visible);
+      otherActors.forEach(g => { g.visible = false; });
+      renderWorld();
+      otherActors.forEach((g, i) => { g.visible = visible[i]; });
+      camera.position.copy(originalCamera); camera.quaternion.copy(originalRotation); camera.updateMatrixWorld();
+      return true;
     },
     ground(x, z) { return { h: heightAt(x, z), surface: terrainSurfaceAt(x, z), wet: isWet(x, z), blocked: blockedAt(x, z, P.r), water: WATER_Y }; },
     craft(id, n = 1) { return craft(id, n); },
@@ -3539,7 +5170,7 @@ if (VERIFY) {
     },
     hideUI(h) { $('hud').style.visibility = h ? 'hidden' : ''; },
     save() { save(true); return !!loadSave(); },
-    animals: () => animals.map(a => ({ id: a.id, sp: a.sp, team: a.team, lvl: a.lvl, x: +a.x.toFixed(1), z: +a.z.toFixed(1), state: a.state })),
+    animals: () => animals.map(a => ({ id: a.id, sp: a.sp, team: a.team, lvl: a.lvl, x: +a.x.toFixed(1), z: +a.z.toFixed(1), state: a.state, managed: a.managed, active: a.def.active, region: a.def.region, boss: a.boss })),
     get S() { return S; }, get P() { return P; },
   };
 }
